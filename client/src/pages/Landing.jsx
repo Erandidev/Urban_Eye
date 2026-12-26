@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   Map,
@@ -93,6 +93,26 @@ const inputClass =
 
 export default function Landing() {
   const [form, setForm] = useState({ name: '', email: '', council: '', message: '' });
+  const location = useLocation();
+
+  // Smooth scrolling for the whole page (Tailwind utility, no custom CSS)
+  useEffect(() => {
+    document.documentElement.classList.add('scroll-smooth');
+    return () => document.documentElement.classList.remove('scroll-smooth');
+  }, []);
+
+  // Scroll to the section named in the URL hash (e.g. /#contact)
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const el = document.getElementById(location.hash.slice(1));
+    if (el) {
+      // small delay so the page has rendered when arriving from another route
+      setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    }
+  }, [location.hash, location.key]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -107,7 +127,7 @@ export default function Landing() {
       <Navbar />
 
       {/* HERO */}
-      <section className="relative overflow-hidden">
+      <section id="home" className="relative scroll-mt-[88px] overflow-hidden">
         <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-0 lg:py-20">
           <div>
             <span className="inline-block rounded-full bg-[#E3F1EA] px-9 py-2 text-xs font-semibold text-[#23845B]">
@@ -201,8 +221,8 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-0">
+      {/* HOW IT WORKS (About Us) */}
+      <section id="about" className="mx-auto max-w-[1200px] scroll-mt-[88px] px-4 py-12 sm:px-6 lg:px-0">
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-wide text-[#23845B]">How it works</p>
           <h2 className="mt-2 text-3xl font-bold text-[#17324D] sm:text-4xl">
@@ -233,7 +253,7 @@ export default function Landing() {
       </section>
 
       {/* PUBLIC NOTICES */}
-      <section id="notices" className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-0">
+      <section id="notices" className="mx-auto max-w-[1200px] scroll-mt-[88px] px-4 py-12 sm:px-6 lg:px-0">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[#23845B]">Public notices</p>
@@ -285,7 +305,7 @@ export default function Landing() {
       </section>
 
       {/* EMERGENCY & CONTACT */}
-      <section id="contact" className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-0">
+      <section id="contact" className="mx-auto max-w-[1200px] scroll-mt-[88px] px-4 py-12 sm:px-6 lg:px-0">
         <p className="text-xs font-bold uppercase tracking-wide text-[#23845B]">Emergency &amp; contact</p>
         <h2 className="mt-1 text-3xl font-bold text-[#17324D] sm:text-4xl">
           Need help now? Reach your council.
@@ -427,7 +447,7 @@ export default function Landing() {
         <div className="mx-auto max-w-[1200px] px-4 pt-10 sm:px-6 lg:px-0">
           <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
             <div>
-              <Link to="/" className="flex items-center gap-3">
+              <Link to="/#home" className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#23845B]">
                   <Eye className="h-6 w-6 text-white" />
                 </span>
@@ -441,10 +461,10 @@ export default function Landing() {
             <div>
               <h4 className="text-sm font-bold">Explore</h4>
               <ul className="mt-4 space-y-3 text-sm text-gray-300">
-                <li><Link to="/" className="transition hover:text-white">Home</Link></li>
-                <li><Link to="/about" className="transition hover:text-white">About Us</Link></li>
-                <li><Link to="/notices" className="transition hover:text-white">Public Notices</Link></li>
-                <li><Link to="/contact" className="transition hover:text-white">Contact</Link></li>
+                <li><Link to="/#home" className="transition hover:text-white">Home</Link></li>
+                <li><Link to="/#about" className="transition hover:text-white">About Us</Link></li>
+                <li><Link to="/#notices" className="transition hover:text-white">Public Notices</Link></li>
+                <li><Link to="/#contact" className="transition hover:text-white">Contact</Link></li>
               </ul>
             </div>
 

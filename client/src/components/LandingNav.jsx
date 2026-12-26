@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Eye, Menu, X } from 'lucide-react';
 
 const navLinks = [
-  { label: 'Home', to: '/' },
-  { label: 'About Us', to: '/about' },
-  { label: 'Public Notices', to: '/notices' },
-  { label: 'Contact', to: '/contact' },
+  { label: 'Home', id: 'home' },
+  { label: 'About Us', id: 'about' },
+  { label: 'Public Notices', id: 'notices' },
+  { label: 'Contact', id: 'contact' },
 ];
 
 const languages = [
@@ -18,6 +18,30 @@ const languages = [
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState('en');
+  const [active, setActive] = useState('home');
+  const { pathname } = useLocation();
+  const onLanding = pathname === '/';
+
+  // Highlight the nav item whose section is currently in view
+  useEffect(() => {
+    if (!onLanding) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        });
+      },
+      { rootMargin: '-40% 0px -55% 0px' }
+    );
+
+    navLinks.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [onLanding]);
 
   const LanguageToggle = () => (
     <div className="flex items-center rounded-full border border-gray-200 bg-[#F5F7FA] p-1">
@@ -42,7 +66,11 @@ export default function Navbar() {
     <nav className="sticky top-0 z-50 border-b border-gray-200 bg-white">
       <div className="mx-auto flex h-[88px] max-w-[1200px] items-center justify-between px-4 sm:px-6 lg:px-0">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-3">
+        <Link
+          to="/#home"
+          onClick={() => setActive('home')}
+          className="flex items-center gap-3"
+        >
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#23845B]">
             <Eye className="h-6 w-6 text-white" />
           </span>
@@ -51,22 +79,23 @@ export default function Navbar() {
 
         {/* Desktop links */}
         <div className="hidden items-center gap-10 md:flex">
-          {navLinks.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                `relative py-8 text-[15px] font-semibold transition hover:text-[#23845B] ${
+          {navLinks.map((item) => {
+            const isActive = onLanding && active === item.id;
+            return (
+              <Link
+                key={item.id}
+                to={`/#${item.id}`}
+                onClick={() => setActive(item.id)}
+                className={`relative py-8 text-[15px] font-semibold transition hover:text-[#23845B] ${
                   isActive
                     ? "text-[#17324D] after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-full after:rounded-full after:bg-[#23845B] after:content-['']"
                     : 'text-[#17324D]'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Desktop right side */}
@@ -104,21 +133,24 @@ export default function Navbar() {
       {open && (
         <div className="border-t border-gray-200 bg-white px-4 pb-6 pt-4 md:hidden">
           <div className="flex flex-col gap-1">
-            {navLinks.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-3 text-base font-semibold hover:bg-gray-50 ${
+            {navLinks.map((item) => {
+              const isActive = onLanding && active === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  to={`/#${item.id}`}
+                  onClick={() => {
+                    setActive(item.id);
+                    setOpen(false);
+                  }}
+                  className={`rounded-lg px-3 py-3 text-base font-semibold hover:bg-gray-50 ${
                     isActive ? 'bg-[#23845B]/10 text-[#23845B]' : 'text-[#17324D]'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </div>
           <div className="mt-4 flex flex-col gap-4">
             <LanguageToggle />
