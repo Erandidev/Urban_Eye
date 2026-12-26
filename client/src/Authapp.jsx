@@ -5,9 +5,21 @@
 //
 // NOTE: the role checks here only hide pages. The server enforces the real rules (requireRole).
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import WardSelect from './components/WardSelect';
+import ReportIssue from './pages/ReportIssue';
+import IssueList from './pages/IssueList';
+import WardAnnouncements from './components/announcements/WardAnnouncements';
+import AdminAnalyticsDashboard from './components/admin/AdminAnalyticsDashboard';
+import AdminDashboardView from './components/admin/AdminDashboard';
+import VerificationQueue from './components/admin/VerificationQueue';
+import OfficerManagement from './components/admin/OfficerManagement';
+import CouncilWardManagement from './components/admin/CouncilWardManagement';
+import AssignedWardQueue from './components/officer/AssignedWardQueue';
+import OfficerFieldDashboard from './components/officer/OfficerFieldDashboard';
+import axiosInstance from './services/axiosInstance';
 
 // ---------------------------------------------------------------- config
 const API = 'http://localhost:5000/api/auth'; // change for deployment
@@ -16,7 +28,7 @@ const EXPIRED_MSG = 'Your session has expired. Please log in again.';
 
 const ROLE_LABEL = {
   citizen: 'Citizen',
-  field_officer: 'Field Officer',
+  field_officer: 'Officer',
   supervisor: 'Supervisor',
   admin: 'Admin',
 };
@@ -28,12 +40,18 @@ const ROLE_HOME = { citizen: '/dashboard', field_officer: '/officer', supervisor
 // Which roles may open which page. The sidebar is built from this.
 const PAGES = {
   home: { label: 'Dashboard', roles: ['citizen', 'field_officer', 'supervisor', 'admin'] },
-  report: { label: 'Report an issue', roles: ['citizen'] },
-  mine: { label: 'My reports', roles: ['citizen'] },
-  assigned: { label: 'My assigned issues', roles: ['field_officer'] },
-  issues: { label: 'Ward issues', roles: ['supervisor', 'admin'] },
-  verify: { label: 'Verification queue', roles: ['supervisor', 'admin'] },
-  addOfficer: { label: 'Add officer', roles: ['admin'] },
+  announcements: { label: 'Ward Announcements', roles: ['citizen', 'field_officer', 'supervisor', 'admin'] },
+  analytics: { label: 'Analytics & Reports', roles: ['supervisor', 'admin'] },
+  report: { label: 'Report an Issue', roles: ['citizen'] },
+  mine: { label: 'My Reports', roles: ['citizen'] },
+  allIssues: { label: 'All Ward Issues', roles: ['citizen'] },
+  assigned: { label: 'My Assigned Issues', roles: ['field_officer'] },
+  issues: { label: 'Ward Issues', roles: ['supervisor', 'admin'] },
+  verify: { label: 'Verification Queue', roles: ['supervisor', 'admin'] },
+  officers: { label: 'Officer Management', roles: ['admin'] },
+  addOfficer: { label: 'Add Officer', roles: ['admin'] },
+  councils: { label: 'Council & Wards', roles: ['admin'] },
+  profile: { label: 'My Profile', roles: ['citizen', 'field_officer', 'supervisor', 'admin'] },
 };
 const canOpen = (role, page) => !!PAGES[page] && PAGES[page].roles.includes(role);
 
@@ -59,7 +77,8 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
 const loadSession = () => {
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY));
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    return s && s.token && s.user && s.user.role ? s : null;
   } catch {
     return null;
   }
@@ -92,6 +111,14 @@ export function AuthProvider({ children }) {
     saveSession(s);
     setSession(s);
     setNotice('');
+  }, []);
+  // Update the stored user (and token, if the server sent a new one) after a profile change
+  const updateUser = useCallback((patch, token) => {
+    setSession((prev) => {
+      const s = { token: token || prev.token, user: { ...prev.user, ...patch } };
+      saveSession(s);
+      return s;
+    });
   }, []);
 
   const signOut = useCallback(async () => {
@@ -134,8 +161,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ session, user: session?.user, notice, checking, signIn, signOut, authed }),
-    [session, notice, checking, signIn, signOut, authed]
+    () => ({ session, user: session?.user, notice, checking, signIn, signOut, authed, updateUser }),
+    [session, notice, checking, signIn, signOut, authed, updateUser]
   );
   return (
     <AuthContext.Provider value={value}>
@@ -277,6 +304,7 @@ function LoginCard() {
         method: 'POST',
         body: { identifier: identifier.trim(), password },
       });
+      if (!data.user) throw new Error('Unexpected response from the server');
       signIn({ token: data.token, user: data.user });
     } catch (err) {
       setError(err.message);
@@ -284,6 +312,15 @@ function LoginCard() {
       setBusy(false);
     }
   };
+
+  // Update the stored user (and token, if the server sent a new one) after a profile change
+  const updateUser = useCallback((patch, token) => {
+    setSession((prev) => {
+      const s = { token: token || prev.token, user: { ...prev.user, ...patch } };
+      saveSession(s);
+      return s;
+    });
+  }, []);
 
   const switchKind = (k) => {
     setKind(k);
@@ -313,6 +350,9 @@ function LoginCard() {
         autoComplete="username"
       />
       <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      <div style={{ textAlign: 'right', marginTop: -8 }}>
+        <Link className="link-btn" to="/forgot-password">Forgot password?</Link>
+      </div>
       <button className="btn" type="submit" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
       {kind === 'citizen' ? (
         <p className="foot">
@@ -365,7 +405,7 @@ function RegisterCard() {
           password: f.password,
         },
       });
-      setDone(true);
+      setDone(f.email.trim() ? 'email' : 'plain');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -377,7 +417,11 @@ function RegisterCard() {
     return (
       <div className="card narrow">
         <h1>Account created</h1>
-        <p className="sub">You can now log in with your email or NIC number.</p>
+        <p className="sub">
+          {done === 'email'
+            ? 'We sent a verification link to your email. Verify it to report issues. You can already log in and vote.'
+            : 'You can now log in. Add an email in your profile when you want to report issues.'}
+        </p>
         <Link className="btn" to="/login">Go to login</Link>
       </div>
     );
@@ -397,10 +441,10 @@ function RegisterCard() {
         <Field label="Email (optional)" value={f.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" autoComplete="email" />
       </div>
       <WardSelect
-  value={f.ward_id}
-  onChange={(id) => setF((p) => ({ ...p, ward_id: id }))}
-  error={errors.ward_id}
-/>
+        value={f.ward_id}
+        onChange={(id) => setF((p) => ({ ...p, ward_id: id }))}
+        error={errors.ward_id}
+      />
       <div className="grid2">
         <PasswordField label="Password" value={f.password} onChange={set('password')} error={errors.password} placeholder="8 to 72 characters" autoComplete="new-password" />
         <PasswordField label="Confirm password" value={f.confirm} onChange={set('confirm')} error={errors.confirm} placeholder="Repeat password" autoComplete="new-password" />
@@ -417,29 +461,272 @@ function RegisterCard() {
 function Dashboard({ keys }) {
   const { user, signOut } = useAuth();
   const [page, setPage] = useState('home');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCounts, setSidebarCounts] = useState({ issues: 0, announcements: 0 });
   const role = user.role;
-  const nav = keys.filter((p) => canOpen(role, p));
+  const nav = keys && keys.length > 0 ? keys : ['home', 'profile'];
+  const isOfficer = role === 'field_officer' || role === 'supervisor';
+
+  const updateCounts = useCallback(({ issuesCount, announcementsCount }) => {
+    setSidebarCounts((prev) => ({
+      issues: issuesCount !== undefined ? issuesCount : prev.issues,
+      announcements: announcementsCount !== undefined ? announcementsCount : prev.announcements,
+    }));
+  }, []);
+
+  useEffect(() => {
+    if (!isOfficer) return;
+    axiosInstance
+      .get('/issues?limit=100')
+      .then((res) => {
+        const list = res.data?.data || res.data?.issues || res.data || [];
+        if (Array.isArray(list)) {
+          setSidebarCounts((prev) => ({ ...prev, issues: list.length }));
+        }
+      })
+      .catch(() => {});
+
+    axiosInstance
+      .get('/announcements')
+      .then((res) => {
+        const list = res.data?.data || res.data?.announcements || res.data || [];
+        if (Array.isArray(list)) {
+          setSidebarCounts((prev) => ({ ...prev, announcements: list.length }));
+        }
+      })
+      .catch(() => {});
+  }, [isOfficer]);
 
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand dark"><LogoMark /><span>Urban Eye</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button
+            type="button"
+            className="mobile-nav-toggle"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'}
+          >
+            {mobileNavOpen ? (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            )}
+          </button>
+          <div
+            className="brand dark"
+            onClick={() => setPage('home')}
+            style={{ cursor: 'pointer', userSelect: 'none' }}
+          >
+            <LogoMark />
+            <span>Urban Eye</span>
+          </div>
+        </div>
         <div className="who">
           <RoleBadge role={role} />
-          <span>{user.full_name}</span>
+          <span className="user-name">{user.full_name}</span>
           <button className="link-btn" onClick={signOut}>Log out</button>
         </div>
       </header>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="mobile-nav-backdrop"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <div className="body">
-        <nav className="side" aria-label="Main">
-          {nav.map((p) => (
-            <button key={p} className={page === p ? 'on' : ''} aria-current={page === p ? 'page' : undefined} onClick={() => setPage(p)}>
-              {PAGES[p].label}
+        {isOfficer ? (
+          <nav className={`side officer-side ${mobileNavOpen ? 'open' : ''}`} aria-label="Field Operations">
+            <div style={{
+              fontSize: '11px',
+              fontWeight: 700,
+              color: '#94A3B8',
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
+              padding: '4px 12px 10px 12px',
+            }}>
+              FIELD OPERATIONS
+            </div>
+
+            {/* 1. Dashboard */}
+            <button
+              className={`officer-side-btn ${page === 'home' ? 'on' : ''}`}
+              onClick={() => { setPage('home'); setMobileNavOpen(false); }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                  <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>Dashboard</span>
+              </div>
+              {page === 'home' && (
+                <span style={{ width: '6px', height: '6px', background: '#34D399', borderRadius: '50%' }} />
+              )}
             </button>
-          ))}
-        </nav>
-        <main className="content">
-          {!canOpen(role, page) ? <Forbidden /> : page === 'home' ? <Home role={role} go={setPage} /> : page === 'addOfficer' ? <AddOfficer /> : <Placeholder title={PAGES[page].label} />}
+
+            {/* 2. Ward Announcements */}
+            <button
+              className={`officer-side-btn ${page === 'announcements' ? 'on' : ''}`}
+              onClick={() => { setPage('announcements'); setMobileNavOpen(false); }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <span>Ward Announcements</span>
+              </div>
+              <span style={{
+                background: '#FEF3C7',
+                color: '#D97706',
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '1px 7px',
+                borderRadius: '9999px',
+              }}>
+                {sidebarCounts.announcements}
+              </span>
+            </button>
+
+            {/* 3. My Assigned Issues */}
+            <button
+              className={`officer-side-btn ${['assigned', 'issues'].includes(page) ? 'on' : ''}`}
+              onClick={() => { setPage(role === 'supervisor' ? 'issues' : 'assigned'); setMobileNavOpen(false); }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 11l3 3L22 4"></path>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+                <span>{role === 'supervisor' ? 'Ward Issues' : 'My Assigned Issues'}</span>
+              </div>
+              <span style={{
+                background: '#F1F5F9',
+                color: '#64748B',
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '1px 7px',
+                borderRadius: '9999px',
+              }}>
+                {sidebarCounts.issues}
+              </span>
+            </button>
+
+            {/* Additional Supervisor options */}
+            {role === 'supervisor' && (
+              <>
+                <button
+                  className={`officer-side-btn ${page === 'analytics' ? 'on' : ''}`}
+                  onClick={() => { setPage('analytics'); setMobileNavOpen(false); }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="20" x2="18" y2="10"></line>
+                      <line x1="12" y1="20" x2="12" y2="4"></line>
+                      <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    <span>Analytics & Reports</span>
+                  </div>
+                </button>
+                <button
+                  className={`officer-side-btn ${page === 'verify' ? 'on' : ''}`}
+                  onClick={() => { setPage('verify'); setMobileNavOpen(false); }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                    <span>Verification Queue</span>
+                  </div>
+                </button>
+              </>
+            )}
+
+            {/* 4. My Profile */}
+            <button
+              className={`officer-side-btn ${page === 'profile' ? 'on' : ''}`}
+              onClick={() => { setPage('profile'); setMobileNavOpen(false); }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>My Profile</span>
+              </div>
+            </button>
+          </nav>
+        ) : (
+          <nav className={`side ${mobileNavOpen ? 'open' : ''}`} aria-label="Main">
+            {nav.map((p) => (
+              <button
+                key={p}
+                className={page === p ? 'on' : ''}
+                aria-current={page === p ? 'page' : undefined}
+                onClick={() => {
+                  setPage(p);
+                  setMobileNavOpen(false);
+                }}
+              >
+                {PAGES[p]?.label || p}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <main
+          className="content"
+          style={{
+            maxWidth: isOfficer || role === 'admin' ? '1280px' : ['assigned', 'issues'].includes(page) ? '1200px' : undefined,
+            width: '100%',
+            padding: isOfficer ? '28px 32px' : (role === 'admin' && page === 'home') ? '32px' : undefined,
+          }}
+        >
+          {role === 'citizen' && <VerifyBanner />}
+          {page === 'allIssues' ? (
+            <IssueList />
+          ) : page === 'home' ? (
+            isOfficer ? (
+              <OfficerFieldDashboard user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+            ) : role === 'admin' ? (
+              <AdminDashboardView user={user} onNavigate={setPage} />
+            ) : (
+              <Home role={role} go={setPage} />
+            )
+          ) : page === 'announcements' ? (
+            <WardAnnouncements user={user} canManage={['admin', 'supervisor', 'field_officer'].includes(role)} />
+          ) : page === 'analytics' ? (
+            <AdminAnalyticsDashboard />
+          ) : page === 'report' ? (
+            <ReportGate go={setPage} defaultWardId={user.ward_id || ''} />
+          ) : page === 'profile' ? (
+            <Profile />
+          ) : page === 'officers' ? (
+            <OfficerManagement user={user} onNavigate={setPage} />
+          ) : page === 'addOfficer' ? (
+            <AddOfficer onNavigate={setPage} />
+          ) : page === 'councils' ? (
+            <CouncilWardManagement user={user} onNavigate={setPage} />
+          ) : page === 'assigned' || page === 'issues' ? (
+            <AssignedWardQueue user={user} onNavigate={setPage} />
+          ) : page === 'verify' ? (
+            <VerificationQueue user={user} onNavigate={setPage} />
+          ) : (
+            <Placeholder title={PAGES[page]?.label || 'Page'} />
+          )}
         </main>
       </div>
     </div>
@@ -453,18 +740,44 @@ const Forbidden = () => (
   </div>
 );
 
-const Placeholder = ({ title }) => (
-  <div>
-    <h1>{title}</h1>
-    <p className="sub">This page will be built in a later sprint.</p>
-  </div>
-);
+const Placeholder = ({ title }) => {
+  if (title === 'My assigned issues' || title === 'Ward issues') {
+    return <AssignedWardQueue />;
+  }
+  return (
+    <div>
+      <h1>{title}</h1>
+      <p className="sub">This page will be built in a later sprint.</p>
+    </div>
+  );
+};
 
 const HOME_TILES = {
-  citizen: [['report', 'Report an issue', 'Tell your council about a problem in your ward.'], ['mine', 'My reports', 'Track the issues you reported.']],
-  field_officer: [['assigned', 'My assigned issues', 'Issues assigned to you.']],
-  supervisor: [['issues', 'Ward issues', 'All open issues in your ward.'], ['verify', 'Verification queue', 'Closures waiting for verification.']],
-  admin: [['issues', 'Ward issues', 'All open issues.'], ['verify', 'Verification queue', 'Closures waiting for verification.'], ['addOfficer', 'Add officer', 'Create an officer account.']],
+  citizen: [
+    ['announcements', 'Ward Announcements', 'Official notices, outages, and alerts for your ward.'],
+    ['report', 'Report an issue', 'Tell your council about a problem in your ward.'],
+    ['mine', 'My reports', 'Track the issues you reported.'],
+    ['allIssues', 'All Ward Issues', 'Browse issues reported by your community.'],
+  ],
+  field_officer: [
+    ['assigned', 'My assigned issues', 'Issues assigned to you.'],
+    ['announcements', 'Ward Announcements', 'View and post ward notices.'],
+  ],
+  supervisor: [
+    ['analytics', 'Analytics & Reports', 'View ward performance and export summaries.'],
+    ['announcements', 'Ward Announcements', 'Manage and broadcast bulletins.'],
+    ['issues', 'Ward issues', 'All open issues in your ward.'],
+    ['verify', 'Verification queue', 'Closures waiting for verification.'],
+  ],
+  admin: [
+    ['analytics', 'Analytics Dashboard', 'View municipal KPIs and export data reports.'],
+    ['announcements', 'Ward Announcements', 'Broadcast and manage ward notices.'],
+    ['issues', 'Ward issues', 'All open issues across councils.'],
+    ['verify', 'Verification queue', 'Closures waiting for verification.'],
+    ['officers', 'Officer Management', 'Browse, filter, edit, and audit municipal officers.'],
+    ['addOfficer', 'Add officer', 'Create an officer account.'],
+    ['councils', 'Council & Wards', 'Manage Dompe Pradeshiya Sabha and constituent wards.'],
+  ],
 };
 
 function Home({ role, go }) {
@@ -486,7 +799,7 @@ function Home({ role, go }) {
 }
 
 // Admin only: POST /officers
-function AddOfficer() {
+function AddOfficer({ onNavigate }) {
   const { authed } = useAuth();
   const empty = { employee_id: '', full_name: '', email: '', password: '', role: 'Field Officer', council_id: '', ward_id: '', department: '' };
   const [f, setF] = useState(empty);
@@ -497,7 +810,7 @@ function AddOfficer() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    request('/wards').then((d) => setWards(d.wards)).catch(() => {});
+    request('/wards').then((d) => setWards(d.wards)).catch(() => { });
   }, []);
 
   const councils = [...new Set(wards.map((w) => w.council_id))];
@@ -542,11 +855,39 @@ function AddOfficer() {
 
   return (
     <form className="form-page" onSubmit={submit} noValidate>
-      <div>
-        <h1>Add officer</h1>
-        <p className="sub">Only administrators can create officer accounts.</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1>Add officer</h1>
+          <p className="sub">Only administrators can create officer accounts.</p>
+        </div>
+        {onNavigate && (
+          <button
+            type="button"
+            className="btn ghost fit"
+            onClick={() => onNavigate('officers')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            ← Back to Officer Directory
+          </button>
+        )}
       </div>
-      <Alert kind="success">{ok}</Alert>
+      {ok && (
+        <Alert kind="success">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span>{ok}</span>
+            {onNavigate && (
+              <button
+                type="button"
+                className="btn fit small"
+                style={{ padding: '4px 10px', fontSize: '12px' }}
+                onClick={() => onNavigate('officers')}
+              >
+                View in Directory →
+              </button>
+            )}
+          </div>
+        </Alert>
+      )}
       <Alert>{error}</Alert>
       <div className="grid2">
         <Field label="Employee ID" value={f.employee_id} onChange={set('employee_id')} error={errors.employee_id} placeholder="e.g. OFF014" />
@@ -571,6 +912,626 @@ function AddOfficer() {
   );
 }
 
+// ---------------------------------------------------------------- email verification
+function ResendVerification() {
+  const { authed } = useAuth();
+  const [state, setState] = useState('idle'); // idle | busy | sent
+  const [msg, setMsg] = useState('');
+
+  const send = async () => {
+    setState('busy');
+    setMsg('');
+    try {
+      await authed('/resend-verification', { method: 'POST' });
+      setState('sent');
+    } catch (e) {
+      if (e.status !== 401) setMsg(e.message);
+      setState('idle');
+    }
+  };
+
+  if (state === 'sent') return <strong> Link sent. Check your email.</strong>;
+  return (
+    <>
+      {' '}
+      <button type="button" className="link-btn" onClick={send} disabled={state === 'busy'}>
+        {state === 'busy' ? 'Sending…' : 'Resend link'}
+      </button>
+      {msg && <span className="err"> {msg}</span>}
+    </>
+  );
+}
+
+// Shown at the top of the citizen dashboard while the email is not verified
+function VerifyBanner() {
+  const { authed } = useAuth();
+  const [info, setInfo] = useState(null);
+
+  useEffect(() => {
+    authed('/me').then((d) => setInfo(d.user)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!info || info.email_verified) return null;
+  return (
+    <Alert kind="warn">
+      {info.email ? (
+        <>
+          Please verify your email address ({info.email}). You can vote now, but you need a verified email to report issues.
+          <ResendVerification />
+        </>
+      ) : (
+        <>Add an email address in My profile. You need a verified email to report issues.</>
+      )}
+    </Alert>
+  );
+}
+
+// Replaces the report page for citizens who have not verified their email
+function ReportGate({ go, defaultWardId }) {
+  const { authed } = useAuth();
+  const [info, setInfo] = useState(null);
+
+  useEffect(() => {
+    authed('/me').then((d) => setInfo(d.user)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!info) return <div className="skeleton" aria-busy="true" aria-label="Loading" />;
+  if (info.email_verified) return <ReportIssue defaultWardId={defaultWardId} />;
+
+  return (
+    <div className="pcard form-card">
+      <h1>Verify your email to report an issue</h1>
+      {info.email ? (
+        <p className="sub">
+          We sent a verification link to <strong>{info.email}</strong>. Open it, then come back here.
+          You can still vote on issues while you wait.
+          <ResendVerification />
+        </p>
+      ) : (
+        <>
+          <p className="sub">Reporting an issue needs a verified email address. You can still vote on issues without one.</p>
+          <div className="pactions-left">
+            <button className="btn" type="button" onClick={() => go('profile')}>Add my email</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  return (
+    <SplitLayout>
+      <VerifyCard token={params.get('token') || ''} />
+    </SplitLayout>
+  );
+}
+
+function VerifyCard({ token }) {
+  const [state, setState] = useState('checking'); // checking | ok | invalid
+  const ran = useRef(false); // in dev mode React runs effects twice, and a link can only be used once
+
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    request('/verify-email', { method: 'POST', body: { token } })
+      .then(() => setState('ok'))
+      .catch(() => setState('invalid'));
+  }, [token]);
+
+  if (state === 'checking') return <div className="card narrow"><p className="sub">Verifying your email…</p></div>;
+
+  if (state === 'ok') {
+    return (
+      <div className="card narrow">
+        <h1>Email verified</h1>
+        <p className="sub">Thank you. You can now report issues.</p>
+        <Link className="btn" to="/login">Continue</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card narrow">
+      <h1>This link has expired</h1>
+      <p className="sub">The verification link is invalid, already used, or older than 24 hours. Log in and choose "Resend link" from your dashboard.</p>
+      <Link className="btn" to="/login">Go to login</Link>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- password reset
+export function ForgotPasswordPage() {
+  return (
+    <SplitLayout>
+      <ForgotCard />
+    </SplitLayout>
+  );
+}
+
+function ForgotCard() {
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const submit = async (e) => {
+    if (e) e.preventDefault();
+    setError('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter a valid email address');
+      return;
+    }
+    setBusy(true);
+    try {
+      await request('/forgot-password', { method: 'POST', body: { email: email.trim() } });
+      setSent(true);
+      setWait(60);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sent) {
+    return (
+      <div className="card narrow">
+        <h1>Check your email</h1>
+        <p className="sub">
+          If an account exists for <strong>{email.trim()}</strong>, we have sent a link to reset your password.
+          It expires in 30 minutes.
+        </p>
+        <button className="btn-outline" type="button" disabled={wait > 0 || busy} onClick={submit}>
+          {wait > 0 ? `Resend in ${wait}s` : 'Resend link'}
+        </button>
+        <p className="foot"><Link className="link-btn" to="/login">Back to login</Link></p>
+      </div>
+    );
+  }
+
+  return (
+    <form className="card narrow" onSubmit={submit} noValidate>
+      <div>
+        <h1>Forgot your password?</h1>
+        <p className="sub">Enter your account email and we will send you a link to reset it.</p>
+      </div>
+      <Alert>{error}</Alert>
+      <Field label="Email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+      <button className="btn" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
+      <p className="foot"><Link className="link-btn" to="/login">Back to login</Link></p>
+    </form>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  return (
+    <SplitLayout>
+      <ResetCard token={params.get('token') || ''} />
+    </SplitLayout>
+  );
+}
+
+function ResetCard({ token }) {
+  const [state, setState] = useState('checking'); // checking | ready | invalid | done
+  const [pw, setPw] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const n = pw ? strength(pw) : 0;
+
+  useEffect(() => {
+    request(`/reset-password/check?token=${encodeURIComponent(token)}`)
+      .then(() => setState('ready'))
+      .catch(() => setState('invalid'));
+  }, [token]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    const er = {};
+    if (pw.length < 8 || new TextEncoder().encode(pw).length > 72) er.pw = 'Password must be 8 to 72 characters';
+    if (confirm !== pw) er.confirm = 'Passwords do not match';
+    setErrors(er);
+    if (Object.keys(er).length) return;
+    setBusy(true);
+    try {
+      await request('/reset-password', { method: 'POST', body: { token, new_password: pw } });
+      setState('done');
+    } catch (err) {
+      if (err.message.includes('invalid or has expired')) setState('invalid');
+      else setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (state === 'checking') return <div className="card narrow"><p className="sub">Checking your link…</p></div>;
+
+  if (state === 'invalid') {
+    return (
+      <div className="card narrow">
+        <h1>This link has expired</h1>
+        <p className="sub">The reset link is invalid, already used, or older than 30 minutes.</p>
+        <Link className="btn" to="/forgot-password">Request a new link</Link>
+        <p className="foot"><Link className="link-btn" to="/login">Back to login</Link></p>
+      </div>
+    );
+  }
+
+  if (state === 'done') {
+    return (
+      <div className="card narrow">
+        <h1>Password updated</h1>
+        <p className="sub">You can now log in with your new password.</p>
+        <Link className="btn" to="/login">Go to login</Link>
+      </div>
+    );
+  }
+
+  return (
+    <form className="card narrow" onSubmit={submit} noValidate>
+      <div>
+        <h1>Set a new password</h1>
+        <p className="sub">Use at least 8 characters. Longer passwords are safer.</p>
+      </div>
+      <Alert>{error}</Alert>
+      <PasswordField label="New password" value={pw} onChange={(e) => setPw(e.target.value)} error={errors.pw} autoComplete="new-password" />
+      <div className="meter" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => <i key={i} className={i < n ? 'on' : ''} />)}
+      </div>
+      <div className="hint">Strength: {STRENGTH_LABEL[n]}. 8 to 72 characters.</div>
+      <PasswordField label="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} autoComplete="new-password" />
+      <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Update password'}</button>
+    </form>
+  );
+}
+// ---------------------------------------------------------------- profile management
+const fmtMonth = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '');
+const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+const LockIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5B70" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+const RoField = ({ label, value }) => (
+  <div className="field">
+    <label>{label}</label>
+    <div className="ro"><span>{value || '-'}</span><LockIcon /></div>
+  </div>
+);
+
+const InfoRow = ({ label, children }) => (
+  <div className="irow"><span>{label}</span><span>{children || '-'}</span></div>
+);
+
+function Profile() {
+  const { authed, updateUser } = useAuth();
+  const [me, setMe] = useState(null);
+  const [view, setView] = useState('view'); // view | edit | password
+  const [toast, setToast] = useState('');
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const d = await authed('/me');
+      setMe(d.user);
+      setError('');
+    } catch (e) {
+      if (e.status !== 401) setError(e.message);
+    }
+  }, [authed]);
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(''), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const done = (msg) => {
+    setToast(msg);
+    setView('view');
+    load();
+  };
+
+  if (error) return <Alert>{error}</Alert>;
+  if (!me) return <div className="skeleton" aria-busy="true" aria-label="Loading profile" />;
+
+  return (
+    <div className="profile">
+      {toast && <div className="toast" role="status">{toast}</div>}
+      {view === 'view' && <ProfileView me={me} onEdit={() => setView('edit')} onPassword={() => setView('password')} />}
+      {view === 'edit' && (
+        <EditProfile
+          me={me}
+          onCancel={() => setView('view')}
+          onSaved={(patch, token) => {
+            updateUser(patch, token);
+            done('Profile updated');
+          }}
+        />
+      )}
+      {view === 'password' && (
+        <ChangePassword
+          onCancel={() => setView('view')}
+          onSaved={() => {
+            updateUser({ force_change_password: false });
+            done('Password updated');
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ProfileView({ me, onEdit, onPassword }) {
+  const isCitizen = me.kind === 'citizen';
+  const score = Math.min(100, Math.max(0, Number(me.credibility_score) || 0));
+  return (
+    <>
+      <div className="pcard phead">
+        <div className="avatar" aria-hidden="true">{initials(me.full_name)}</div>
+        <div>
+          <div className="pname">{me.full_name}</div>
+          <RoleBadge role={me.role} />
+        </div>
+        <div className="pactions">
+          <button className="btn-outline" onClick={onPassword}>Change password</button>
+          {isCitizen && <button className="btn" onClick={onEdit}>Edit profile</button>}
+        </div>
+      </div>
+
+      {isCitizen ? (
+        <>
+          <div className="pgrid">
+            <div className="pcard">
+              <h3>Personal information</h3>
+              <InfoRow label="Full name">{me.full_name}</InfoRow>
+              <InfoRow label="Mobile number">{me.mobile_number}</InfoRow>
+              <InfoRow label="Email">
+                {me.email}{' '}
+                {me.email && <span className={`badge ${me.email_verified ? 'ok' : 'warn'}`}>{me.email_verified ? 'Verified' : 'Unverified'}</span>}
+              </InfoRow>
+              <InfoRow label="Address">{me.address || 'Not provided'}</InfoRow>
+            </div>
+            <div className="pcard">
+              <h3>Account</h3>
+              <InfoRow label="NIC"><span className="badge ok">Verified</span></InfoRow>
+              <InfoRow label="Member since">{fmtMonth(me.created_at)}</InfoRow>
+              <InfoRow label="Ward">{me.ward_name}</InfoRow>
+            </div>
+            <div className="pcard">
+              <h3>Credibility score</h3>
+              <div className="score">{score}</div>
+              <div className="bar"><i style={{ width: `${score}%` }} /></div>
+              <div className="hint">Reflects how reliable your reports have been.</div>
+            </div>
+            <div className="pcard">
+              <h3>Ward</h3>
+              <InfoRow label="Ward">{me.ward_name}</InfoRow>
+              <InfoRow label="Council">{me.council_name}</InfoRow>
+            </div>
+          </div>
+          <DeactivateCard />
+        </>
+      ) : (
+        <>
+          <Alert kind="warn">These details are managed by an administrator. Contact them to request a change.</Alert>
+          <div className="pcard form-card">
+            <div className="grid2">
+              <RoField label="Employee ID" value={me.employee_id} />
+              <RoField label="Full name" value={me.full_name} />
+              <RoField label="Email" value={me.email} />
+              <RoField label="Department" value={me.department} />
+              <RoField label="Council" value={me.council_name} />
+              <RoField label="Ward" value={me.ward_name || 'All wards'} />
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function EditProfile({ me, onCancel, onSaved }) {
+  const { authed } = useAuth();
+  const start = {
+    full_name: me.full_name || '',
+    mobile_number: me.mobile_number || '',
+    email: me.email || '',
+    address: me.address || '',
+    ward_id: me.ward_id,
+  };
+  const [f, setF] = useState(start);
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const dirty = JSON.stringify(f) !== JSON.stringify(start);
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const cancel = () => {
+    if (!dirty || window.confirm('Discard your changes?')) onCancel();
+  };
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    setError('');
+    const e = {};
+    if (!f.full_name.trim()) e.full_name = 'Enter your full name';
+    if (!/^(?:\+94|0)7\d{8}$/.test(f.mobile_number.trim())) e.mobile_number = 'Enter a valid mobile number, e.g. 0771234567';
+    if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Enter a valid email address';
+    if (!f.ward_id) e.ward_id = 'Select your ward';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    try {
+      const d = await authed('/me', {
+        method: 'PATCH',
+        body: {
+          full_name: f.full_name.trim(),
+          mobile_number: f.mobile_number.trim(),
+          email: f.email.trim(),
+          address: f.address.trim(),
+          ward_id: Number(f.ward_id),
+        },
+      });
+      onSaved({ full_name: d.user.full_name, ward_id: d.user.ward_id }, d.token);
+    } catch (err) {
+      if (err.status !== 401) setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="pcard form-card" onSubmit={submit} noValidate>
+      <div>
+        <h1>Edit profile</h1>
+        <p className="sub">Update your contact details and ward.</p>
+      </div>
+      <Alert>{error}</Alert>
+      <div className="grid2">
+        <Field label="Full name" value={f.full_name} onChange={set('full_name')} error={errors.full_name} autoComplete="name" />
+        <Field label="Mobile number" value={f.mobile_number} onChange={set('mobile_number')} error={errors.mobile_number} autoComplete="tel" />
+        <Field label="Email" value={f.email} onChange={set('email')} error={errors.email} autoComplete="email" />
+        <Field label="Address (optional)" value={f.address} onChange={set('address')} autoComplete="street-address" />
+      </div>
+      <RoField label="NIC number" value="Verified, not shown" />
+      <WardSelect value={f.ward_id} onChange={(id) => setF((p) => ({ ...p, ward_id: id }))} error={errors.ward_id} />
+      {String(f.ward_id) !== String(me.ward_id) && (
+        <Alert kind="warn">Changing your ward moves future reports to the new ward. Reports you already made stay in your old ward.</Alert>
+      )}
+      <div className="pactions-left">
+        <button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        <button className="btn-outline" type="button" onClick={cancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+const STRENGTH_LABEL = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'];
+const strength = (p) =>
+  (p.length >= 8) + (p.length >= 12) + (/[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p)) + /[^A-Za-z0-9]/.test(p);
+
+function ChangePassword({ onCancel, onSaved }) {
+  const { authed } = useAuth();
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const n = next ? strength(next) : 0;
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    setError('');
+    const e = {};
+    if (!cur) e.cur = 'Enter your current password';
+    if (next.length < 8 || new TextEncoder().encode(next).length > 72) e.next = 'Password must be 8 to 72 characters';
+    else if (next === cur) e.next = 'New password must be different from the current one';
+    if (confirm !== next) e.confirm = 'Passwords do not match';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    try {
+      await authed('/me/password', { method: 'POST', body: { current_password: cur, new_password: next } });
+      onSaved();
+    } catch (err) {
+      if (err.status === 401) return;
+      if (err.message.startsWith('Current password')) setErrors({ cur: err.message });
+      else setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="pcard form-card narrow-form" onSubmit={submit} noValidate>
+      <div>
+        <h1>Change password</h1>
+        <p className="sub">Use at least 8 characters. Longer passwords are safer.</p>
+      </div>
+      <Alert>{error}</Alert>
+      <PasswordField label="Current password" value={cur} onChange={(e) => setCur(e.target.value)} error={errors.cur} autoComplete="current-password" />
+      <PasswordField label="New password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} autoComplete="new-password" />
+      <div className="meter" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => <i key={i} className={i < n ? 'on' : ''} />)}
+      </div>
+      <div className="hint">Strength: {STRENGTH_LABEL[n]}. 8 to 72 characters.</div>
+      <PasswordField label="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} autoComplete="new-password" />
+      <div className="pactions-left">
+        <button className="btn" type="submit" disabled={busy}>{busy ? 'Updating…' : 'Update password'}</button>
+        <button className="btn-outline" type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function DeactivateCard() {
+  const { authed, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!password) {
+      setError('Enter your password to confirm');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authed('/me/deactivate', { method: 'POST', body: { password } });
+      await signOut();
+    } catch (err) {
+      if (err.status !== 401) setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="pcard danger-card">
+      <div className="drow">
+        <div>
+          <div className="dtitle">Deactivate account</div>
+          <div className="hint">You will no longer be able to log in with this account.</div>
+        </div>
+        {!open && <button className="btn-outline danger" onClick={() => setOpen(true)}>Deactivate account</button>}
+      </div>
+      {open && (
+        <form onSubmit={submit} noValidate className="dform">
+          <PasswordField label="Enter your password to confirm" value={password} onChange={(e) => setPassword(e.target.value)} error={error} autoComplete="current-password" />
+          <div className="pactions-left">
+            <button className="btn danger-btn" type="submit" disabled={busy}>{busy ? 'Deactivating…' : 'Yes, deactivate'}</button>
+            <button className="btn-outline" type="button" onClick={() => { setOpen(false); setPassword(''); setError(''); }}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- route guard + dashboards
 // <ProtectedRoute>                    any logged-in user
 // <ProtectedRoute roles={['admin']}>  only these roles (others go to their own home)
@@ -585,15 +1546,17 @@ export function ProtectedRoute({ roles, children }) {
   return children;
 }
 
-export const CitizenDashboard = () => <Dashboard keys={['home', 'report', 'mine']} />;
+export const CitizenDashboard = () => <Dashboard keys={['home', 'announcements', 'report', 'mine', 'allIssues', 'profile']} />;
 
 export function OfficerDashboard() {
   const { user } = useAuth();
-  const keys = user.role === 'supervisor' ? ['home', 'issues', 'verify'] : ['home', 'assigned'];
+  const keys = user.role === 'supervisor'
+    ? ['home', 'analytics', 'announcements', 'issues', 'verify', 'profile']
+    : ['home', 'announcements', 'assigned', 'profile'];
   return <Dashboard keys={keys} />;
 }
 
-export const AdminDashboard = () => <Dashboard keys={['home', 'issues', 'verify', 'addOfficer']} />;
+export const AdminDashboard = () => <Dashboard keys={['home', 'analytics', 'announcements', 'issues', 'verify', 'officers', 'addOfficer', 'councils', 'profile']} />;
 
 // ---------------------------------------------------------------- styles
 const CSS = `
@@ -651,8 +1614,8 @@ button{font-family:inherit}
 .alert.warn{background:#FFFAEB;border-color:#F0D49A;color:#B54708}
 
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--nav-tint);color:var(--primary)}
-.badge.field_officer{background:#E3F4EC;color:#1B6B49}
-.badge.supervisor{background:#FFF1D6;color:#B54708}
+.badge.field_officer{background:var(--primary);color:#fff}
+.badge.supervisor{background:var(--primary);color:#fff}
 .badge.admin{background:var(--primary);color:#fff}
 
 .shell{min-height:100vh;display:flex;flex-direction:column}
@@ -660,9 +1623,13 @@ button{font-family:inherit}
 .who{display:flex;align-items:center;gap:16px;font-size:15px}
 .body{flex:1;display:flex}
 .side{width:240px;padding:24px 16px;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
-.side button{text-align:left;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
-.side button:hover{background:var(--nav-tint)}
-.side button.on{background:var(--nav-tint);color:var(--primary);font-weight:600}
+.side button{text-align:left;padding:11px 16px;border:0;border-radius:8px;background:transparent;color:#616060;font-size:15px;cursor:pointer;font-family:inherit;transition:all .15s}
+.side button:hover{background:var(--nav-tint);color:#17324D}
+.side button.on{background:#17324D;color:#FFFFFF;font-weight:700;box-shadow:0px 1px 2px rgba(0,0,0,0.05)}
+.officer-side-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 14px;border:0;border-radius:8px;background:transparent;color:#475569;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .15s}
+.officer-side-btn:hover{background:#F1F5F9;color:#17324D}
+.officer-side-btn.on{background:#17324D;color:#FFFFFF;font-weight:600;box-shadow:0px 1px 2px rgba(0,0,0,0.05)}
+.officer-side-btn.on svg{stroke:#FFFFFF}
 .content{flex:1;padding:40px 48px;max-width:960px}
 .form-page{display:flex;flex-direction:column;gap:24px;max-width:760px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:24px}
@@ -670,13 +1637,63 @@ button{font-family:inherit}
 .tile span{color:var(--muted)}
 .tile:hover{border-color:var(--secondary)}
 
+.profile{display:flex;flex-direction:column;gap:20px;max-width:900px}
+.pcard{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:6px}
+.pcard h3{margin:0 0 6px;font-size:16px}
+.form-card{gap:18px;max-width:720px}
+.narrow-form{max-width:520px}
+.phead{flex-direction:row;align-items:center;gap:20px}
+.avatar{width:72px;height:72px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:26px;flex:none}
+.pname{font-size:24px;font-weight:700;margin-bottom:6px}
+.pactions{margin-left:auto;display:flex;gap:12px}
+.pactions .btn,.pactions-left .btn{height:44px}
+.pactions-left{display:flex;gap:12px;margin-top:6px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.irow{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--tint);font-size:15px}
+.irow span:first-child{color:var(--muted)}
+.irow span:last-child{font-weight:500;text-align:right}
+.badge.ok{background:#E8F5EE;color:#1B6B49}
+.badge.warn{background:#FFF1D6;color:#B54708}
+.score{font-size:40px;font-weight:700;color:var(--secondary)}
+.bar{height:8px;border-radius:4px;background:var(--tint)}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--secondary)}
+.ro{height:48px;padding:0 14px;border-radius:8px;background:var(--tint);color:var(--muted);font-size:16px;font-weight:400;display:flex;align-items:center;justify-content:space-between}
+.btn-outline{height:44px;padding:0 20px;border:1px solid var(--primary);border-radius:8px;background:#fff;color:var(--primary);font:600 15px inherit;font-family:inherit;cursor:pointer}
+.btn-outline.danger{border-color:var(--emergency);color:#B42318}
+.danger-btn{background:#B42318}
+.danger-card{border-color:#F4B8B2}
+.drow{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.dtitle{font-size:16px;font-weight:700;color:#B42318}
+.dform{display:flex;flex-direction:column;gap:12px;margin-top:12px;max-width:420px}
+.meter{display:flex;gap:6px}
+.meter i{flex:1;height:6px;border-radius:3px;background:var(--tint)}
+.meter i.on{background:var(--secondary)}
+.toast{padding:12px 16px;border-radius:8px;background:#E8F5EE;border:1px solid #A8D5BC;color:#1B6B49;font-size:14px}
+.skeleton{height:320px;border-radius:12px;background:linear-gradient(90deg,var(--tint),#fff,var(--tint));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+.mobile-nav-toggle{display:none;background:none;border:none;padding:6px;cursor:pointer;color:#17324D;border-radius:6px;line-height:1}
+.mobile-nav-toggle:hover{background:var(--nav-tint)}
+.mobile-nav-backdrop{display:none}
+
 @media (max-width:900px){
   .panel{display:none}
   .stage{padding:24px 16px}
   .card{padding:28px 20px}
   .grid2{grid-template-columns:1fr}
-  .side{display:none}
-  .content{padding:24px 20px}
+  .mobile-nav-toggle{display:inline-flex;align-items:center;justify-content:center}
+  .mobile-nav-backdrop{display:block;position:fixed;top:64px;left:0;right:0;bottom:0;background:rgba(15,31,46,0.45);z-index:998;backdrop-filter:blur(2px)}
+  .side{display:none;position:fixed;top:64px;left:0;bottom:0;width:260px;z-index:999;box-shadow:4px 0 20px rgba(0,0,0,0.15);background:#fff;overflow-y:auto}
+  .side.open{display:flex}
+  .content{padding:24px 16px;width:100%;box-sizing:border-box}
   .topbar{padding:0 16px}
+  .pgrid{grid-template-columns:1fr}
+  .phead{flex-wrap:wrap}
+}
+
+@media (max-width:540px){
+  .topbar{padding:0 12px}
+  .who{gap:8px;font-size:13px}
+  .user-name{display:none}
 }
 `;

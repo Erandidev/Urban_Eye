@@ -18,7 +18,16 @@ export const getIssueById = async (id) => {
 };
 
 export const updateIssueStatus = async (id, status, notes) => {
-  const response = await axiosInstance.put(`/issues/${id}/status`, {
+  const response = await axiosInstance.patch(`/issues/${id}/status`, {
+    status,
+    notes,
+  });
+  return response.data;
+};
+
+export const bulkUpdateIssueStatus = async (issueIds, status = 'In Progress', notes) => {
+  const response = await axiosInstance.patch('/issues/bulk-status', {
+    issue_ids: issueIds,
     status,
     notes,
   });
@@ -31,6 +40,32 @@ export const uploadResolutionProof = async (id, formData) => {
     formData,
     { headers: { 'Content-Type': 'multipart/form-data' } }
   );
+  return response.data;
+};
+
+export const confirmResolution = async (id, remarks) => {
+  const response = await axiosInstance.post(`/issues/${id}/verify/confirm`, {
+    remarks,
+  });
+  return response.data;
+};
+
+export const disputeResolution = async (id, formData) => {
+  const response = await axiosInstance.post(
+    `/issues/${id}/verify/dispute`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
+
+export const getIssueVerification = async (id) => {
+  const response = await axiosInstance.get(`/issues/${id}/verification`);
+  return response.data;
+};
+
+export const getIssueAuditLogs = async (id) => {
+  const response = await axiosInstance.get(`/audit-logs/issue/${id}`);
   return response.data;
 };
 

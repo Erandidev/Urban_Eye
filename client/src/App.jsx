@@ -1,18 +1,29 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+
 import {
   AuthProvider,
   ProtectedRoute,
   LoginPage,
   RegisterPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
   CitizenDashboard,
   OfficerDashboard,
   AdminDashboard,
-} from './AuthApp';
+  VerifyEmailPage,
+} from './Authapp';
+
 import Landing from './pages/Landing';
 
-// Placeholder pages (to be built later)
-const IssueDetail = () => <div className="p-8 text-2xl">Issue Detail Page</div>;
-const NotFound = () => <div className="p-8 text-2xl">404: Page Not Found</div>;
+// Placeholder pages
+const IssueDetail = () => (
+  <div className="p-8 text-2xl">Issue Detail Page</div>
+);
+
+const NotFound = () => (
+  <div className="p-8 text-2xl">404: Page Not Found</div>
+);
 
 function App() {
   return (
@@ -23,6 +34,9 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/issue/:id" element={<IssueDetail />} />
 
           {/* Protected routes */}
@@ -34,6 +48,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/officer"
             element={
@@ -42,6 +57,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+
           <Route
             path="/admin"
             element={
@@ -51,6 +67,7 @@ function App() {
             }
           />
 
+          {/* 404 route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AuthProvider>
