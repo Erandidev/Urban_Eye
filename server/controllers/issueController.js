@@ -4,6 +4,7 @@ const { findSimilar } = require('../utils/similarity');
 const { notifyStatusChange } = require('../services/notificationService');
 const AuditService = require('../services/auditService');
 const { AppError } = require('../middleware/errorMiddleware');
+const { emitEmergencyAlert } = require('../config/socket');
 
 const CATEGORIES = ['Road Hazard', 'Water Drainage', 'Waste Management', 'Street Lighting', 'Other'];
 const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed', 'Disputed'];
@@ -19,7 +20,7 @@ function parseId(value, label) {
   return Number(value);
 }
 
-exports.createIssue = async (req, res) => {
+ exports.createIssue = async (req, res) => {
   const body = req.body || {};
   const title = String(body.title || '').trim();
   const description = String(body.description || '').trim();
@@ -71,7 +72,24 @@ exports.createIssue = async (req, res) => {
     throw err;
   }
 
-  res.status(201).json({ success: true, data: await Issue.findById(issueId) });
+  const createdIssue = await Issue.findById(issueId);
+
+if (isEmergency) {
+  try {
+    emitEmergencyAlert({
+      issueId,
+      title,
+      description,
+      category,
+      wardId,
+      isEmergency: true,
+    });
+  } catch (err) {
+    console.error('Failed to emit emergency alert:', err.message);
+  }
+}
+
+res.status(201).json({ success: true, data: createdIssue });
 };
 
 function parseFilters(req) {
