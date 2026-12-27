@@ -32,6 +32,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/wards', require('./routes/wards'));
 app.use('/api/issues', require('./routes/issueRoutes'));
 app.use('/api/issues', require('./routes/voteRoutes'));
+app.use('/api', require('./routes/commentRoutes'));
 app.use('/api/resolutions', require('./routes/resolutionRoutes'));
 app.use('/api/audit-logs', require('./routes/auditRoutes'));
 app.use('/api/announcements', require('./routes/announcementRoutes'));

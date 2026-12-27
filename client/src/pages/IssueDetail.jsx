@@ -10,6 +10,7 @@ import {
 } from '../services/voteService';
 
 import { useAuth } from '../Authapp';
+import CommentSection from '../components/CommentSection';
 
 const formatDate = (iso) =>
   iso
@@ -339,6 +340,9 @@ export default function IssueDetail() {
               </p>
             )}
           </section>
+
+          <CommentSection issueId={id} />
+          
         </div>
       </article>
     </main>

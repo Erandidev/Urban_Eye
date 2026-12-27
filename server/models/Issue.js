@@ -5,7 +5,21 @@ const NET_VOTES =
   '(SELECT CAST(COALESCE(SUM(V.VOTE_TYPE), 0) AS SIGNED) FROM VOTE V WHERE V.ISSUE_ID = I.ISSUE_ID)';
 
 // ORDER BY comes from this whitelist, never from user input
+const PRIORITY_SCORE = `
+  NET_VOTES
+  + CASE
+      WHEN I.IS_EMERGENCY = 1 THEN 100
+      WHEN I.CATEGORY = 'Road Hazard' THEN 20
+      WHEN I.CATEGORY = 'Water Drainage' THEN 15
+      WHEN I.CATEGORY = 'Street Lighting' THEN 10
+      WHEN I.CATEGORY = 'Waste Management' THEN 5
+      ELSE 0
+    END
+  + GREATEST(0, 7 - DATEDIFF(CURDATE(), DATE(I.CREATED_AT))) * 0.5
+`;
+
 const SORTS = {
+  priority: `${PRIORITY_SCORE} DESC, I.CREATED_AT DESC`,
   votes: 'I.IS_EMERGENCY DESC, NET_VOTES DESC, I.CREATED_AT DESC',
   newest: 'I.CREATED_AT DESC',
   oldest: 'I.CREATED_AT ASC',
