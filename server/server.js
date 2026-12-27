@@ -31,6 +31,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/wards', require('./routes/wards'));
 app.use('/api/issues', require('./routes/issueRoutes'));
+app.use('/api/issues', require('./routes/voteRoutes'));
 app.use('/api/resolutions', require('./routes/resolutionRoutes'));
 app.use('/api/audit-logs', require('./routes/auditRoutes'));
 app.use('/api/announcements', require('./routes/announcementRoutes'));

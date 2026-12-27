@@ -15,11 +15,8 @@ import {
 } from './Authapp';
 
 import Landing from './pages/Landing';
+import IssueDetail from './pages/IssueDetail';
 
-// Placeholder pages
-const IssueDetail = () => (
-  <div className="p-8 text-2xl">Issue Detail Page</div>
-);
 
 const NotFound = () => (
   <div className="p-8 text-2xl">404: Page Not Found</div>

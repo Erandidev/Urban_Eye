@@ -149,7 +149,7 @@ async function seedIssues() {
         description: 'Three 240L municipal garbage receptacles overflowing. Odor spreading to nearby food stalls.',
         category: 'Waste Management',
         status: 'Closed',
-        closure_type: 'Citizen Confirmed',
+        closure_type: 'Reporter Confirmed',
         is_emergency: 0,
         priority_score: 50,
         before_photo: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=600&auto=format&fit=crop&q=80',

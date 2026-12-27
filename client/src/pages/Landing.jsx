@@ -144,7 +144,7 @@ export default function Landing() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                to="/report"
+                to="/login"
                 className="inline-flex items-center gap-8 rounded-lg bg-[#23845B] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#1a5c40]"
               >
                 Report an Issue <ArrowRight className="h-5 w-5" />
