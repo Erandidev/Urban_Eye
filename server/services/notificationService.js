@@ -1,6 +1,7 @@
 const Issue = require('../models/Issue');
-const { sendEmail } = require('./emailService');
-const { sendSMS } = require('./smsService');
+const emailService = require('./emailService');
+const smsService = require('./smsService');
+
 
 const { buildStatusEmail } = require('../templates/statusEmail');
 const { buildReminderEmail } = require('../templates/reminderEmail');
@@ -47,7 +48,7 @@ async function notifyStatusChange(issueId, oldStatus, newStatus, { note } = {}) 
       link,
     });
 
-    await sendEmail({ to: contact.EMAIL, subject, text, html });
+    await emailService.sendEmail({ to: contact.EMAIL, subject, text, html });
     console.log(`[notify] issue ${issueId}: "${oldStatus}" -> "${newStatus}" email sent`);
   } catch (err) {
     console.error(`[notify] issue ${issueId} failed:`, err.message);
@@ -98,7 +99,7 @@ async function notifyVerificationReminder({
       link,
     });
 
-    await sendEmail({ to: reporterEmail, subject, text, html });
+    await emailService.sendEmail({ to: reporterEmail, subject, text, html });
     console.log(`[notify:reminder] Day ${day} reminder sent to ${reporterEmail} for issue ${issueId}`);
   } catch (err) {
     console.error(`[notify:reminder] verification ${verificationId} failed:`, err.message);
@@ -125,7 +126,7 @@ async function notifyAutoClose({ issueId, reporterName, reporterEmail, issueTitl
       link,
     });
 
-    await sendEmail({ to: reporterEmail, subject, text, html });
+    await emailService.sendEmail({ to: reporterEmail, subject, text, html });
     console.log(`[notify:autoclose] Auto-close notification sent to ${reporterEmail} for issue ${issueId}`);
   } catch (err) {
     console.error(`[notify:autoclose] issue ${issueId} failed:`, err.message);
@@ -151,7 +152,7 @@ async function notifyEmergencyOfficers({ issueId, title, description, category, 
       officers
         .filter((officer) => officer.EMAIL)
         .map((officer) =>
-          sendEmail({
+          emailService.sendEmail({
             to: officer.EMAIL,
             subject: `URGENT: Emergency Report #${issueId}`,
             text: `
@@ -176,7 +177,7 @@ const smsResults = await Promise.allSettled(
   officers
     .filter((officer) => officer.MOBILE_NUMBER)
     .map((officer) =>
-      sendSMS({
+      smsService.sendSMS({
         to: officer.MOBILE_NUMBER,
         message: `URGENT: Emergency Report #${issueId}. ${title}. Category: ${category}. Please respond immediately.`,
       })
