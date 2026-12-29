@@ -130,6 +130,16 @@ const Issue = {
     );
     return rows[0] || null;
   },
+    // Get active officers in a ward for emergency notifications
+  async findOfficersToNotify(wardId) {
+    const [rows] = await db.query(
+      `SELECT OFFICER_ID, FULL_NAME, EMAIL, MOBILE_NUMBER
+       FROM OFFICER
+       WHERE WARD_ID = ? AND IS_ACTIVE = 1`,
+      [wardId]
+    );
+    return rows;
+  },
 
   // 3. Get one issue by ID (with ward name, reporter name, latest after-photo)
   async findById(id) {
