@@ -1,5 +1,7 @@
 const Issue = require('../models/Issue');
 const { sendEmail } = require('./emailService');
+const { sendSMS } = require('./smsService');
+
 const { buildStatusEmail } = require('../templates/statusEmail');
 const { buildReminderEmail } = require('../templates/reminderEmail');
 const { buildAutoCloseEmail } = require('../templates/autoCloseEmail');
@@ -169,6 +171,31 @@ Urban Eye Emergency Notification
           })
         )
     );
+// Send optional SMS notifications to officers with mobile numbers
+const smsResults = await Promise.allSettled(
+  officers
+    .filter((officer) => officer.MOBILE_NUMBER)
+    .map((officer) =>
+      sendSMS({
+        to: officer.MOBILE_NUMBER,
+        message: `URGENT: Emergency Report #${issueId}. ${title}. Category: ${category}. Please respond immediately.`,
+      })
+    )
+);
+
+const smsSent = smsResults.filter(
+  (result) => result.status === 'fulfilled' && result.value?.success
+).length;
+
+const smsSkipped = smsResults.filter(
+  (result) => result.status === 'fulfilled' && result.value?.skipped
+).length;
+
+const smsFailed = smsResults.length - smsSent - smsSkipped;
+
+console.log(
+  `[notify:emergency] Issue ${issueId}: ${smsSent} SMS sent, ${smsSkipped} skipped, ${smsFailed} failed`
+);
 
     const sent = results.filter((result) => result.status === 'fulfilled').length;
     const failed = results.length - sent;
