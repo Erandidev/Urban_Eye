@@ -1,7 +1,10 @@
 const Issue = require('../models/Issue');
 const { uploadImage } = require('../services/storageService');
 const { findSimilar } = require('../utils/similarity');
-const { notifyStatusChange } = require('../services/notificationService');
+const {
+  notifyStatusChange,
+  notifyEmergencyOfficers,
+} = require('../services/notificationService');
 const AuditService = require('../services/auditService');
 const { AppError } = require('../middleware/errorMiddleware');
 const { emitEmergencyAlert } = require('../config/socket');
@@ -87,7 +90,17 @@ if (isEmergency) {
   } catch (err) {
     console.error('Failed to emit emergency alert:', err.message);
   }
+
+  // Send email notifications to active officers in the affected ward
+  notifyEmergencyOfficers({
+    issueId,
+    title,
+    description,
+    category,
+    wardId,
+  });
 }
+
 
 res.status(201).json({ success: true, data: createdIssue });
 };

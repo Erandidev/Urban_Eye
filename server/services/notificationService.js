@@ -130,4 +130,60 @@ async function notifyAutoClose({ issueId, reporterName, reporterEmail, issueTitl
   }
 }
 
-module.exports = { notifyStatusChange, notifyVerificationReminder, notifyAutoClose };
+// Sends emergency email notifications to active officers in the affected ward.
+async function notifyEmergencyOfficers({ issueId, title, description, category, wardId }) {
+  try {
+    if (!wardId) {
+      console.log(`[notify:emergency] Issue ${issueId}: no ward ID, skipped`);
+      return;
+    }
+
+    const officers = await Issue.findOfficersToNotify(wardId);
+
+    if (!officers.length) {
+      console.log(`[notify:emergency] Issue ${issueId}: no active officers found`);
+      return;
+    }
+
+    const results = await Promise.allSettled(
+      officers
+        .filter((officer) => officer.EMAIL)
+        .map((officer) =>
+          sendEmail({
+            to: officer.EMAIL,
+            subject: `URGENT: Emergency Report #${issueId}`,
+            text: `
+Dear ${officer.FULL_NAME},
+
+An emergency issue has been reported in your ward.
+
+Issue ID: ${issueId}
+Title: ${title}
+Category: ${category}
+Description: ${description}
+
+Please review and respond as soon as possible.
+
+Urban Eye Emergency Notification
+            `.trim(),
+          })
+        )
+    );
+
+    const sent = results.filter((result) => result.status === 'fulfilled').length;
+    const failed = results.length - sent;
+
+    console.log(
+      `[notify:emergency] Issue ${issueId}: ${sent} email(s) sent, ${failed} failed`
+    );
+  } catch (err) {
+    console.error(`[notify:emergency] Issue ${issueId} failed:`, err.message);
+  }
+}
+
+module.exports = {
+  notifyStatusChange,
+  notifyVerificationReminder,
+  notifyAutoClose,
+  notifyEmergencyOfficers,
+};
