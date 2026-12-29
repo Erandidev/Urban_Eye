@@ -628,6 +628,7 @@ exports.getAllOfficers = async (req, res, next) => {
          o.EMPLOYEE_ID,
          o.FULL_NAME,
          o.EMAIL,
+         o.MOBILE_NUMBER,
          o.DEPARTMENT,
          o.ROLE,
          o.IS_ACTIVE,
@@ -651,8 +652,17 @@ exports.getAllOfficers = async (req, res, next) => {
  */
 exports.createOfficer = async (req, res, next) => {
   try {
-    const { employee_id, full_name, email, password, role, council_id, ward_id, department } =
-      req.body || {};
+    const {
+  employee_id,
+  full_name,
+  email,
+  mobile_number,
+  password,
+  role,
+  council_id,
+  ward_id,
+  department,
+} = req.body || {};
 
     if (!employee_id || !full_name || !email || !password || !role) {
       throw new AppError('Employee ID, full name, email, password, and role are required', 400);
@@ -679,14 +689,15 @@ exports.createOfficer = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(String(password), 10);
 
     const [result] = await db.query(
-      `INSERT INTO OFFICER (COUNCIL_ID, WARD_ID, EMPLOYEE_ID, FULL_NAME, EMAIL, PASSWORD_HASH, DEPARTMENT, ROLE, IS_ACTIVE, FORCE_CHANGE_PASSWORD)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+      `INSERT INTO OFFICER (COUNCIL_ID, WARD_ID, EMPLOYEE_ID, FULL_NAME, EMAIL, MOBILE_NUMBER, PASSWORD_HASH, DEPARTMENT, ROLE, IS_ACTIVE, FORCE_CHANGE_PASSWORD)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
       [
         effectiveCouncilId,
         effectiveWardId,
         String(employee_id).trim(),
         String(full_name).trim(),
         cleanEmail,
+        mobile_number ? String(mobile_number).trim() : null,
         passwordHash,
         department ? String(department).trim() : null,
         role,
@@ -694,7 +705,8 @@ exports.createOfficer = async (req, res, next) => {
     );
 
     const [newOfficer] = await db.query(
-      `SELECT o.OFFICER_ID, o.EMPLOYEE_ID, o.FULL_NAME, o.EMAIL, o.DEPARTMENT, o.ROLE, o.IS_ACTIVE, o.FORCE_CHANGE_PASSWORD, o.WARD_ID, w.WARD_NAME, c.COUNCIL_NAME
+      `SELECT o.OFFICER_ID, o.EMPLOYEE_ID, o.FULL_NAME, o.EMAIL, o.MOBILE_NUMBER, o.DEPARTMENT, o.ROLE, o.IS_ACTIVE, o.FORCE_CHANGE_PASSWORD, o.WARD_ID, w.WARD_NAME, c.COUNCIL_NAME
+
          FROM OFFICER o
          JOIN COUNCIL c ON c.COUNCIL_ID = o.COUNCIL_ID
          LEFT JOIN WARD w ON w.WARD_ID = o.WARD_ID
@@ -726,14 +738,19 @@ exports.updateOfficer = async (req, res, next) => {
       throw new AppError('Valid officer ID required', 400);
     }
 
-    const { full_name, department, role, ward_id, is_active } = req.body || {};
+    const { full_name, mobile_number, department, role, ward_id, is_active } = req.body || {};
     const sets = [];
     const params = [];
-
-    if (full_name !== undefined) {
-      sets.push('FULL_NAME = ?');
-      params.push(String(full_name).trim());
-    }
+    
+if (full_name !== undefined) {
+  sets.push('FULL_NAME = ?');
+  params.push(String(full_name).trim());
+}
+    if (mobile_number !== undefined) {
+  sets.push('MOBILE_NUMBER = ?');
+  params.push(mobile_number ? String(mobile_number).trim() : null);
+}
+    
     if (department !== undefined) {
       sets.push('DEPARTMENT = ?');
       params.push(String(department).trim());
@@ -762,7 +779,8 @@ exports.updateOfficer = async (req, res, next) => {
     }
 
     const [updated] = await db.query(
-      `SELECT o.OFFICER_ID, o.EMPLOYEE_ID, o.FULL_NAME, o.EMAIL, o.DEPARTMENT, o.ROLE, o.IS_ACTIVE, o.WARD_ID, w.WARD_NAME
+      `SELECT o.OFFICER_ID, o.EMPLOYEE_ID, o.FULL_NAME, o.EMAIL, o.MOBILE_NUMBER, o.DEPARTMENT, o.ROLE, o.IS_ACTIVE, o.WARD_ID, w.WARD_NAME
+    
          FROM OFFICER o
          LEFT JOIN WARD w ON w.WARD_ID = o.WARD_ID
         WHERE o.OFFICER_ID = ?`,
