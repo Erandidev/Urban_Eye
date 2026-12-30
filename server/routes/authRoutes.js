@@ -83,6 +83,25 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', SALT_ROUNDS);
 const hashNIC = (nic) =>
   crypto.createHmac('sha256', process.env.NIC_HASH_SECRET).update(nic).digest('hex');
 
+const DATA_KEY = Buffer.from(process.env.DATA_KEY || '', 'hex');
+if (DATA_KEY.length !== 32) throw new Error('DATA_KEY must be 64 hex characters in .env');
+
+function encrypt(text) {
+  if (!text) return text;
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', DATA_KEY, iv);
+  const data = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return 'enc:' + Buffer.concat([iv, c.getAuthTag(), data]).toString('base64');
+}
+
+function decrypt(value) {
+  if (!value || !value.startsWith('enc:')) return value; // old plain-text rows
+  const b = Buffer.from(value.slice(4), 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', DATA_KEY, b.subarray(0, 12), { authTagLength: 16 });
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+}
+
 // Adjust to match what validateNic actually returns
 const isValidNic = (r) => r === true || (r && r.valid === true);
 
@@ -90,6 +109,9 @@ const isStr = (v) => typeof v === 'string';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_RE = /^(?:\+94|0)7\d{8}$/;
 const pwOk = (p) => isStr(p) && p.length >= 8 && Buffer.byteLength(p) <= 72;
+
+const tooLong = (name, email, address) =>
+  name.length > 100 || (email || '').length > 150 || (address || '').length > 255;
 
 const signToken = (claims) =>
   jwt.sign(claims, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: JWT_EXPIRES_IN });
@@ -223,8 +245,12 @@ router.post('/register', async (req, res) => {
     const cleanEmail = email ? String(email).trim().toLowerCase() : null;
     const cleanAddress = address ? String(address).trim() : null;
 
+    
     if (!name) {
       return res.status(400).json({ message: 'full_name cannot be empty' });
+    }
+    if (tooLong(name, cleanEmail, cleanAddress)) {
+      return res.status(400).json({ message: 'Name, email or address is too long' });
     }
     if (!Number.isInteger(wardId) || wardId <= 0) {
       return res.status(400).json({ message: 'Invalid ward_id' });
@@ -261,7 +287,7 @@ router.post('/register', async (req, res) => {
     const [result] = await pool.query(
       `INSERT INTO CITIZEN (WARD_ID, NIC_HASH, FULL_NAME, EMAIL, MOBILE_NUMBER, ADDRESS, PASSWORD_HASH)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [wardId, nicHash, name, cleanEmail, mobile, cleanAddress, passwordHash]
+      [wardId, nicHash, name, cleanEmail, encrypt(mobile), encrypt(cleanAddress), passwordHash]
     );
 
     let verificationSent = false;
@@ -449,8 +475,8 @@ router.get('/me', authenticate, async (req, res) => {
         role: 'citizen',
         full_name: c.FULL_NAME,
         email: c.EMAIL,
-        mobile_number: c.MOBILE_NUMBER,
-        address: c.ADDRESS,
+                mobile_number: decrypt(c.MOBILE_NUMBER),
+                address: decrypt(c.ADDRESS),
         credibility_score: c.CREDIBILITY_SCORE,
         created_at: c.CREATED_AT,
         email_verified: !!c.EMAIL_VERIFIED_AT,
@@ -482,6 +508,10 @@ router.patch('/me', authenticate, requireRole('citizen'), async (req, res) => {
     }
     const cleanAddress = isStr(address) && address.trim() ? address.trim() : null;
 
+    if (tooLong(full_name.trim(), cleanEmail, cleanAddress)) {
+      return res.status(400).json({ message: 'Name, email or address is too long' });
+    }
+
     const [cur] = await pool.query('SELECT WARD_ID, EMAIL, IS_ACTIVE FROM CITIZEN WHERE CITIZEN_ID = ?', [req.user.id]);
     if (!cur[0] || !cur[0].IS_ACTIVE) {
       return res.status(403).json({ message: 'Account is not active' });
@@ -506,7 +536,7 @@ router.patch('/me', authenticate, requireRole('citizen'), async (req, res) => {
       `UPDATE CITIZEN SET FULL_NAME = ?, MOBILE_NUMBER = ?, EMAIL = ?, ADDRESS = ?, WARD_ID = ?,
               EMAIL_VERIFIED_AT = IF(?, NULL, EMAIL_VERIFIED_AT)
         WHERE CITIZEN_ID = ?`,
-      [name, mobile_number.trim(), cleanEmail, cleanAddress, wardId, emailChanged ? 1 : 0, req.user.id]
+            [name, encrypt(mobile_number.trim()), cleanEmail, encrypt(cleanAddress), wardId, emailChanged ? 1 : 0, req.user.id]
     );
     if (emailChanged && cleanEmail) {
       try {
