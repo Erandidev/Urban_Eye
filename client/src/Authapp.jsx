@@ -438,7 +438,7 @@ function RegisterCard() {
         <Field label="Full name" value={f.full_name} onChange={set('full_name')} error={errors.full_name} placeholder="As on your NIC" autoComplete="name" />
         <Field label="NIC number" value={f.nic} onChange={set('nic')} error={errors.nic} placeholder="Old or new format" />
         <Field label="Mobile number" value={f.mobile_number} onChange={set('mobile_number')} error={errors.mobile_number} placeholder="07X XXX XXXX" autoComplete="tel" />
-        <Field label="Email (optional)" value={f.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" autoComplete="email" />
+        <Field label="Email" value={f.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" autoComplete="email" />
       </div>
       <WardSelect
         value={f.ward_id}
