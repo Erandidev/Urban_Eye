@@ -41,6 +41,7 @@ app.use('/api', require('./routes/commentRoutes'));
 app.use('/api/resolutions', require('./routes/resolutionRoutes'));
 app.use('/api/audit-logs', require('./routes/auditRoutes'));
 app.use('/api/announcements', require('./routes/announcementRoutes'));
+app.use('/api/emergency-alerts', require('./routes/emergencyRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/officers', require('./routes/adminRoutes'));
 
