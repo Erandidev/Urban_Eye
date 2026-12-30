@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const http = require('http'); 
 const path = require('path');
 const { initSocket } = require('./config/socket');                      
@@ -20,7 +21,11 @@ process.on('uncaughtException', (err) => {
 
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: false }));
-app.use(cors());
+app.use(cors({ origin: process.env.CLIENT_URL }));
+app.use(
+  ['/api/auth/login', '/api/auth/officer/login', '/api/auth/register', '/api/auth/forgot-password'],
+  rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, message: { message: 'Too many attempts. Try again later.' } })
+);
 app.use(express.json());
 app.use(morgan('dev'));
 
@@ -45,7 +50,7 @@ app.get('/api/health', async (req, res) => {
     res.json({ status: 'ok', db: 'connected' });
   } catch (err) {
     console.error('Health check error:', err);
-    res.status(500).json({ status: 'error', code: err.code, message: err.message });
+    res.status(500).json({ status: 'error' });
   }
 });
 
