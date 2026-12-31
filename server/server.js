@@ -44,6 +44,7 @@ app.use('/api/announcements', require('./routes/announcementRoutes'));
 app.use('/api/emergency-alerts', require('./routes/emergencyRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/officers', require('./routes/adminRoutes'));
+app.use('/api/public', require('./routes/publicLanding'));
 
 app.get('/api/health', async (req, res) => {
   try {

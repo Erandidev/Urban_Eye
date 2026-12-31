@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
-  Map,
   Camera,
   UserCheck,
   CheckCircle2,
@@ -14,19 +13,20 @@ import {
   Calendar,
   Shield,
   Plus,
-  Flame,
   Mail,
   Phone,
   ChevronDown,
   Eye,
+  Droplets,
+  Trash2,
+  Building2,
+  Clock,
+  Users,
+  Layers,
+  Activity,
 } from 'lucide-react';
 import Navbar from '../components/LandingNav';
-
-const stats = [
-  { value: '12.4K', label: 'Issues reported' },
-  { value: '86%', label: 'Fixed on time' },
-  { value: '27', label: 'Councils onboarded' },
-];
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 const steps = [
   { no: '01', icon: Camera, title: 'Report', text: 'Snap a photo of the issue and pin its exact location.' },
@@ -35,65 +35,107 @@ const steps = [
   { no: '04', icon: ThumbsUp, title: 'Community', text: 'Upvote problems near you to push them up the queue.' },
 ];
 
-const notices = [
+// Matches issue.CATEGORY enum values
+const categoryStyle = {
+  'Road Hazard': { icon: AlertTriangle, header: 'bg-[#FFF4E5]', iconClass: 'text-amber-600', tag: 'bg-amber-600 text-white' },
+  'Water Drainage': { icon: Droplets, header: 'bg-[#E6F1FB]', iconClass: 'text-sky-600', tag: 'bg-sky-600 text-white' },
+  'Waste Management': { icon: Trash2, header: 'bg-[#E3F1EA]', iconClass: 'text-[#23845B]', tag: 'bg-[#23845B] text-white' },
+  'Street Lighting': { icon: Lightbulb, header: 'bg-[#FFF9DB]', iconClass: 'text-yellow-600', tag: 'bg-yellow-600 text-white' },
+  Other: { icon: Bell, header: 'bg-[#E6ECF3]', iconClass: 'text-[#17324D]', tag: 'bg-[#17324D] text-white' },
+};
+const emergencyStyle = {
+  icon: AlertTriangle,
+  header: 'bg-[#FDECEA]',
+  iconClass: 'text-[#D92D20]',
+  tag: 'bg-[#D92D20] text-white',
+};
+
+// Matches issue.STATUS enum values
+const statusPill = {
+  Open: 'bg-amber-100 text-amber-800',
+  'In Progress': 'bg-blue-100 text-blue-800',
+  Resolved: 'bg-[#E3F1EA] text-[#23845B]',
+  Closed: 'bg-gray-100 text-gray-700',
+  Disputed: 'bg-[#FDECEA] text-[#D92D20]',
+};
+const statusBar = {
+  Open: 'bg-amber-400',
+  'In Progress': 'bg-sky-400',
+  Resolved: 'bg-[#2FB27C]',
+  Closed: 'bg-gray-300',
+  Disputed: 'bg-[#F0625A]',
+};
+const statusOrder = ['Open', 'In Progress', 'Resolved', 'Closed', 'Disputed'];
+
+// Dompe area emergency contacts
+const emergencyGroups = [
   {
-    tag: 'EMERGENCY',
-    tagClass: 'bg-[#D92D20] text-white',
-    headerClass: 'bg-[#FDECEA]',
-    icon: AlertTriangle,
-    iconClass: 'text-[#D92D20]',
-    date: 'Today, 7:40 AM',
-    title: 'Water main burst on Galle Rd',
-    body: 'Crews are isolating the leak. Use alternate routes until further notice.',
-    meta1: 'Colombo 03, Ward 8',
-    meta2: 'Issued by Colombo Municipal Council',
+    title: 'Police',
+    icon: Shield,
+    items: [
+      { name: 'Dompe Police Station', note: 'Delgoda-Dompe-Giridara Road, Ganegoda', phone: '+94 332 409 222' },
+      { name: 'Pugoda Police', phone: '+94 112 405 222' },
+      { name: 'Kirindiwela Police', phone: '+94 332 267 445' },
+    ],
   },
   {
-    tag: 'UPDATE',
-    tagClass: 'bg-[#23845B] text-white',
-    headerClass: 'bg-[#E3F1EA]',
-    icon: Lightbulb,
-    iconClass: 'text-[#23845B]',
-    date: 'Posted 05 Nov 2026',
-    title: 'Streetlight repairs in Ward 12',
-    body: 'Over 40 streetlights on Park Avenue will be replaced this week for night safety.',
-    meta1: 'Ward 12, Dehiwala',
-    meta2: 'Status: Work scheduled',
+    title: 'Hospitals & Health',
+    icon: Plus,
+    items: [
+      { name: 'Dompe Divisional Hospital', note: 'Dompe, Western Province', phone: '+94 112 409 544' },
+      { name: 'Radavana Hospital', phone: '+94 332 267 261' },
+      { name: 'Pugoda MOH', phone: '+94 112 404 769' },
+    ],
   },
   {
-    tag: 'NOTICE',
-    tagClass: 'bg-[#17324D] text-white',
-    headerClass: 'bg-[#E6ECF3]',
-    icon: Bell,
-    iconClass: 'text-[#17324D]',
-    date: 'Hearing on 22 Nov',
-    title: 'Public hearing: waste schedule',
-    body: 'Residents can review proposed changes and submit feedback before 20 November.',
-    meta1: 'Municipal Council Hall, Kandy',
-    meta2: 'Open for comments until 20 Nov',
+    title: 'Divisional Secretariat',
+    icon: Building2,
+    items: [{ name: 'Dompe Divisional Secretariat', note: 'Weke, Kirindiwela', phone: '+94 332 247 456' }],
   },
 ];
 
-const hotlines = [
-  { icon: Shield, title: 'Police Emergency', text: 'Crime, accidents, and immediate danger', number: '119' },
-  { icon: Plus, title: 'Ambulance', text: 'Medical emergencies and injuries', number: '1990' },
-  { icon: Flame, title: 'Disaster Management', text: 'Floods, landslides, and fires', number: '117' },
-];
+const toTel = (p) => `tel:${p.replace(/[^\d+]/g, '')}`;
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
-const councils = [
-  'Colombo Municipal Council',
-  'Kandy Municipal Council',
-  'Galle Municipal Council',
-  'Dehiwala-Mount Lavinia Municipal Council',
-  'Jaffna Municipal Council',
-];
+function timeAgo(value) {
+  if (!value) return '';
+  const diff = Date.now() - new Date(value).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} day${days > 1 ? 's' : ''} ago`;
+  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
 
 const inputClass =
   'w-full rounded-lg border border-gray-200 bg-[#F5F7FA] px-4 py-3 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-[#23845B] focus:ring-2 focus:ring-[#23845B]/20';
 
 export default function Landing() {
   const [form, setForm] = useState({ name: '', email: '', council: '', message: '' });
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const location = useLocation();
+
+  // Load public landing data from the backend (MySQL)
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/public/landing`, { signal: controller.signal });
+        if (!res.ok) throw new Error('Request failed');
+        setData(await res.json());
+      } catch (err) {
+        if (err.name !== 'AbortError') setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, []);
 
   // Smooth scrolling for the whole page (Tailwind utility, no custom CSS)
   useEffect(() => {
@@ -109,7 +151,6 @@ export default function Landing() {
     }
     const el = document.getElementById(location.hash.slice(1));
     if (el) {
-      // small delay so the page has rendered when arriving from another route
       setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     }
   }, [location.hash, location.key]);
@@ -118,9 +159,37 @@ export default function Landing() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // TODO: connect to your API
+    // TODO: connect to your API (there is no table for contact messages yet)
     console.log('Contact form submitted', form);
   };
+
+  const kpi = data?.kpi;
+  const total = Number(kpi?.totalIssues ?? 0);
+  const resolved = Number(kpi?.resolvedIssues ?? 0);
+  const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
+  const dash = loading || error ? '–' : null;
+
+  const heroStats = [
+    { value: dash ?? compact.format(total), label: 'Issues reported' },
+    { value: dash ?? `${resolutionRate}%`, label: 'Resolution rate' },
+    { value: dash ?? compact.format(Number(kpi?.councils ?? 0)), label: 'Councils onboarded' },
+  ];
+
+  const kpiCards = [
+    {
+      icon: Clock,
+      value: dash ?? (kpi?.avgResolutionDays != null ? `${Number(kpi.avgResolutionDays)} days` : 'N/A'),
+      label: 'Average time to resolve',
+    },
+    { icon: Activity, value: dash ?? compact.format(Number(kpi?.activeIssues ?? 0)), label: 'Issues being handled' },
+    { icon: Layers, value: dash ?? compact.format(Number(kpi?.wards ?? 0)), label: 'Wards covered' },
+    { icon: Users, value: dash ?? compact.format(Number(kpi?.citizens ?? 0)), label: 'Registered citizens' },
+  ];
+
+  const statusCounts = Object.fromEntries((data?.statusBreakdown ?? []).map((s) => [s.status, Number(s.total)]));
+  const statusTotal = Object.values(statusCounts).reduce((a, b) => a + b, 0);
+
+  const councilOptions = data?.councils ?? [];
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] font-sans text-gray-900">
@@ -144,21 +213,21 @@ export default function Landing() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                to="/login"
+                to="/report"
                 className="inline-flex items-center gap-8 rounded-lg bg-[#23845B] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#1a5c40]"
               >
                 Report an Issue <ArrowRight className="h-5 w-5" />
               </Link>
               <Link
-                to="/login"
+                to="/#about"
                 className="inline-flex items-center gap-8 rounded-lg bg-[#17324D] px-6 py-4 text-sm font-semibold text-white transition hover:opacity-90"
               >
-                View Live Map <Map className="h-5 w-5" />
+                How It Works <ArrowRight className="h-5 w-5" />
               </Link>
             </div>
 
             <dl className="mt-10 flex max-w-[520px] flex-wrap gap-x-12 gap-y-4 border-t border-gray-200 pt-5">
-              {stats.map((s) => (
+              {heroStats.map((s) => (
                 <div key={s.label}>
                   <dt className="text-2xl font-bold text-[#17324D]">{s.value}</dt>
                   <dd className="text-sm text-gray-600">{s.label}</dd>
@@ -167,57 +236,77 @@ export default function Landing() {
             </dl>
           </div>
 
-          {/* Map illustration */}
-          <div className="relative mx-auto aspect-[27/22] w-full max-w-[540px] lg:max-w-none">
+          {/* Issue status overview (from database) */}
+          <div className="relative mx-auto w-full max-w-[540px] lg:max-w-none">
             <div className="absolute -right-20 -top-24 hidden h-72 w-72 rounded-full bg-[#E3EAF2] lg:block" />
-            <div className="relative h-full w-full overflow-hidden rounded-[32px] bg-[#17324D] shadow-xl">
-              <svg
-                className="absolute inset-0 h-full w-full"
-                viewBox="0 0 540 440"
-                preserveAspectRatio="none"
-                fill="none"
-              >
-                <defs>
-                  <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
-                    <path d="M 50 0 L 0 0 0 50" stroke="#2A4A6B" strokeWidth="1" />
-                  </pattern>
-                </defs>
-                <rect width="540" height="440" fill="url(#grid)" opacity="0.6" />
-                <path d="M0 160 C120 130 200 220 300 190 S 480 100 540 120" stroke="#35618F" strokeWidth="14" strokeLinecap="round" />
-                <path d="M410 0 C380 90 340 160 250 300 S 120 420 100 440" stroke="#35618F" strokeWidth="12" strokeLinecap="round" />
-                <path d="M0 330 L540 290" stroke="#35618F" strokeWidth="8" strokeLinecap="round" />
-                <rect x="320" y="290" width="120" height="76" rx="14" fill="#1C5C45" />
-              </svg>
-
-              <span className="absolute left-7 top-6 rounded-full bg-[#23845B] px-3 py-1 text-[11px] font-bold tracking-wide text-white">
-                LIVE
-              </span>
-
-              <MapPin className="absolute left-[23%] top-[16%] h-10 w-10 fill-[#D92D20] text-[#D92D20]" />
-              <MapPin className="absolute left-[43%] top-[48%] h-10 w-10 fill-[#23845B] text-[#23845B]" />
-              <MapPin className="absolute left-[82%] top-[38%] h-10 w-10 fill-[#23845B] text-[#23845B]" />
-
-              <div className="absolute right-5 top-5 flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-lg">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E3F1EA]">
-                  <CheckCircle2 className="h-5 w-5 text-[#23845B]" />
+            <div className="relative overflow-hidden rounded-[32px] bg-[#17324D] p-8 text-white shadow-xl">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold">Issue status overview</h2>
+                <span className="rounded-full bg-[#23845B] px-3 py-1 text-[11px] font-bold tracking-wide">
+                  ALL COUNCILS
                 </span>
-                <div>
-                  <p className="text-sm font-bold text-[#17324D]">Issue resolved</p>
-                  <p className="text-xs text-gray-500">Ward 12 · 2 days ago</p>
-                </div>
               </div>
 
-              <div className="absolute bottom-6 left-5 flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-lg">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FDECEA]">
-                  <AlertTriangle className="h-5 w-5 text-[#D92D20]" />
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-[#17324D]">Pothole reported</p>
-                  <p className="text-xs text-gray-500">Galle Road, Colombo 03</p>
+              {loading ? (
+                <div className="mt-6 space-y-5">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-5 animate-pulse rounded bg-white/10" />
+                  ))}
                 </div>
-              </div>
+              ) : error ? (
+                <p className="mt-6 text-sm text-gray-300">Live figures are unavailable right now.</p>
+              ) : (
+                <ul className="mt-6 space-y-5">
+                  {statusOrder.map((s) => {
+                    const count = statusCounts[s] ?? 0;
+                    const pct = statusTotal ? (count / statusTotal) * 100 : 0;
+                    return (
+                      <li key={s}>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-200">{s}</span>
+                          <span className="font-semibold">{count.toLocaleString()}</span>
+                        </div>
+                        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
+                          <div className={`h-full rounded-full ${statusBar[s]}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {data?.latestResolved && (
+                <div className="mt-8 flex items-center gap-3 rounded-xl bg-white px-4 py-3 text-[#17324D] shadow-lg">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E3F1EA]">
+                    <CheckCircle2 className="h-5 w-5 text-[#23845B]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">Issue resolved: {data.latestResolved.title}</p>
+                    <p className="text-xs text-gray-500">
+                      {data.latestResolved.ward} · {timeAgo(data.latestResolved.resolvedAt)}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* KPI STRIP */}
+      <section aria-label="Key figures" className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-0">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {kpiCards.map(({ icon: Icon, value, label }) => (
+            <div key={label} className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E3F1EA]">
+                <Icon className="h-6 w-6 text-[#23845B]" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-[#17324D]">{value}</p>
+                <p className="text-sm text-gray-600">{label}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -252,55 +341,76 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* PUBLIC NOTICES */}
+      {/* PUBLIC NOTICES: recent issues reported by citizens */}
       <section id="notices" className="mx-auto max-w-[1200px] scroll-mt-[88px] px-4 py-12 sm:px-6 lg:px-0">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[#23845B]">Public notices</p>
             <h2 className="mt-1 text-3xl font-bold text-[#17324D] sm:text-4xl">
-              Latest from your councils
+              Recently reported by citizens
             </h2>
           </div>
           <Link
-            to="/notices"
+            to="/login"
             className="inline-flex items-center gap-3 text-sm font-semibold text-[#23845B] hover:opacity-80"
           >
-            View all notices <ArrowRight className="h-5 w-5" />
+            View all issues <ArrowRight className="h-5 w-5" />
           </Link>
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {notices.map((n) => {
-            const Icon = n.icon;
-            return (
-              <article
-                key={n.title}
-                className="overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:shadow-lg"
-              >
-                <div className={`relative flex h-[150px] items-center justify-center ${n.headerClass}`}>
-                  <span
-                    className={`absolute left-5 top-5 rounded-full px-4 py-1.5 text-[11px] font-bold tracking-wide ${n.tagClass}`}
-                  >
-                    {n.tag}
-                  </span>
-                  <span className="absolute right-4 top-4 text-xs text-gray-600">{n.date}</span>
-                  <Icon className={`h-10 w-10 ${n.iconClass}`} />
-                </div>
-                <div className="p-6">
-                  <h3 className="text-lg font-bold text-[#17324D]">{n.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-600">{n.body}</p>
-                  <div className="mt-4 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-600">
-                    <p className="flex items-center gap-3">
-                      <MapPin className="h-4 w-4 text-gray-500" /> {n.meta1}
-                    </p>
-                    <p className="flex items-center gap-3">
-                      <Calendar className="h-4 w-4 text-gray-500" /> {n.meta2}
-                    </p>
+          {loading &&
+            [0, 1, 2].map((i) => (
+              <div key={i} className="h-[340px] animate-pulse rounded-2xl border border-gray-200 bg-white" />
+            ))}
+
+          {!loading && (error || !data?.recentIssues?.length) && (
+            <p className="col-span-full rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-600">
+              {error ? 'Recent issues could not be loaded. Please try again later.' : 'No issues have been reported yet.'}
+            </p>
+          )}
+
+          {!loading &&
+            data?.recentIssues?.map((n) => {
+              const style = n.isEmergency ? emergencyStyle : categoryStyle[n.category] ?? categoryStyle.Other;
+              const Icon = style.icon;
+              return (
+                <article
+                  key={n.id}
+                  className="overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:shadow-lg"
+                >
+                  <div className={`relative flex h-[130px] items-center justify-center ${style.header}`}>
+                    <span
+                      className={`absolute left-5 top-5 rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide ${style.tag}`}
+                    >
+                      {n.isEmergency ? 'Emergency' : n.category}
+                    </span>
+                    <span className="absolute right-4 top-4 text-xs text-gray-600">{timeAgo(n.createdAt)}</span>
+                    <Icon className={`h-10 w-10 ${style.iconClass}`} />
                   </div>
-                </div>
-              </article>
-            );
-          })}
+                  <div className="p-6">
+                    <h3 className="text-lg font-bold text-[#17324D]">{n.title}</h3>
+                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">{n.description}</p>
+                    <div className="mt-4 space-y-3 border-t border-gray-100 pt-4 text-sm text-gray-600">
+                      <p className="flex items-center gap-3">
+                        <MapPin className="h-4 w-4 shrink-0 text-gray-500" /> {n.ward}
+                      </p>
+                      <p className="flex items-center gap-3">
+                        <Building2 className="h-4 w-4 shrink-0 text-gray-500" /> {n.council}
+                      </p>
+                      <p className="flex items-center gap-3">
+                        <Calendar className="h-4 w-4 shrink-0 text-gray-500" />
+                        <span
+                          className={`rounded-full px-3 py-0.5 text-xs font-semibold ${statusPill[n.status] ?? statusPill.Closed}`}
+                        >
+                          {n.status}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
         </div>
       </section>
 
@@ -311,38 +421,54 @@ export default function Landing() {
           Need help now? Reach your council.
         </h2>
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-[1fr_1.1fr]">
-          {/* Hotlines */}
+        <div className="mt-8 grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+          {/* Emergency contacts */}
           <div className="rounded-2xl border border-gray-200 bg-white p-8">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-2xl font-bold text-[#17324D]">Emergency Hotlines</h3>
-                <p className="mt-2 text-sm text-gray-600">Call immediately for life-threatening situations.</p>
+                <h3 className="text-2xl font-bold text-[#17324D]">Emergency Contacts</h3>
+                <p className="mt-2 text-sm text-gray-600">Dompe area. Tap a number to call.</p>
               </div>
-              <span className="rounded-full bg-[#FDECEA] px-4 py-1.5 text-xs font-bold text-[#D92D20]">
-                24 / 7
+              <span className="shrink-0 rounded-full bg-[#FDECEA] px-4 py-1.5 text-xs font-bold text-[#D92D20]">
+                Dompe
               </span>
             </div>
 
-            <ul className="mt-6 space-y-3">
-              {hotlines.map(({ icon: Icon, title, text, number }) => (
-                <li key={title}>
-                  <a
-                    href={`tel:${number}`}
-                    className="flex items-center gap-4 rounded-xl bg-[#FDECEA] px-5 py-5 transition hover:opacity-90"
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#D92D20]">
-                      <Icon className="h-5 w-5 text-white" />
+            <div className="mt-6 space-y-5">
+              {emergencyGroups.map(({ title, icon: Icon, items }) => (
+                <div key={title}>
+                  <h4 className="flex items-center gap-3 text-sm font-bold text-[#17324D]">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D92D20]">
+                      <Icon className="h-4 w-4 text-white" />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-[#17324D]">{title}</p>
-                      <p className="text-xs text-gray-600">{text}</p>
-                    </div>
-                    <span className="text-3xl font-extrabold text-[#D92D20]">{number}</span>
-                  </a>
-                </li>
+                    {title}
+                  </h4>
+                  <ul className="mt-2 space-y-2">
+                    {items.map((c) => (
+                      <li key={c.name}>
+                        <a
+                          href={toTel(c.phone)}
+                          className="flex items-center justify-between gap-4 rounded-xl bg-[#FDECEA] px-4 py-3 transition hover:opacity-90"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-[#17324D]">{c.name}</p>
+                            {c.note && <p className="text-xs text-gray-600">{c.note}</p>}
+                          </div>
+                          <span className="shrink-0 text-sm font-extrabold text-[#D92D20]">{c.phone}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
+
+            <p className="mt-6 border-t border-gray-100 pt-4 text-xs text-gray-600">
+              National emergency numbers:{' '}
+              <a href="tel:119" className="font-bold text-[#D92D20]">119</a> Police ·{' '}
+              <a href="tel:1990" className="font-bold text-[#D92D20]">1990</a> Ambulance ·{' '}
+              <a href="tel:117" className="font-bold text-[#D92D20]">117</a> Disaster Management
+            </p>
           </div>
 
           {/* Contact form */}
@@ -402,9 +528,9 @@ export default function Landing() {
                     <option value="" disabled>
                       Select your municipal council
                     </option>
-                    {councils.map((c) => (
-                      <option key={c} value={c} className="text-gray-900">
-                        {c}
+                    {councilOptions.map((c) => (
+                      <option key={c.id} value={c.id} className="text-gray-900">
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -477,11 +603,11 @@ export default function Landing() {
                 </li>
                 <li className="flex items-center gap-3">
                   <Phone className="h-4 w-4 text-[#23845B]" />
-                  <a href="tel:+94112345678" className="transition hover:text-white">+94 11 234 5678</a>
+                  <a href="tel:+94332247456" className="transition hover:text-white">+94 332 247 456</a>
                 </li>
                 <li className="flex items-center gap-3">
                   <MapPin className="h-4 w-4 text-[#23845B]" />
-                  Colombo, Sri Lanka
+                  Dompe, Western Province, Sri Lanka
                 </li>
               </ul>
             </div>
