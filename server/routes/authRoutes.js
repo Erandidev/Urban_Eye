@@ -29,6 +29,11 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const pool = require('../config/db');
 const { validateNic, normalizeNic } = require('../utils/nicValidator');
+const {
+  loginLimiter,
+  registerLimiter,
+  forgotPasswordLimiter,
+} = require('../middleware/rateLimiter');
 
 if (!process.env.NIC_HASH_SECRET) {
   throw new Error('NIC_HASH_SECRET is not set in .env');
@@ -229,7 +234,7 @@ router.get('/wards', async (req, res) => {
 });
 
 // ---------- POST /register (citizens) ----------
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, async (req, res) => {
   try {
     const { full_name, nic, email, mobile_number, address, password, ward_id } = req.body || {};
 
@@ -315,7 +320,8 @@ router.post('/register', async (req, res) => {
 
 // ---------- POST /login (citizens) ----------
 // Body: { identifier: "<email or NIC>", password: "..." }
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
+
   const INVALID = { message: 'Invalid credentials' };
   try {
     const { identifier, password } = req.body || {};
@@ -370,7 +376,7 @@ router.post('/login', async (req, res) => {
 
 // ---------- POST /officer/login ----------
 // Body: { identifier: "<email or employee ID>", password: "..." }
-router.post('/officer/login', async (req, res) => {
+router.post('/officer/login', loginLimiter, async (req, res) => {
   const INVALID = { message: 'Invalid credentials' };
   try {
     const { identifier, password } = req.body || {};
@@ -697,7 +703,7 @@ router.post('/officers', authenticate, requireRole('admin'), async (req, res) =>
 
 // ---------- POST /forgot-password ----------
 // Always answers the same way, so nobody can use it to find out who has an account.
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   const GENERIC = { message: 'If an account exists for that email, we have sent a reset link.' };
   const { email } = req.body || {};
   if (!isStr(email) || !EMAIL_RE.test(email.trim())) {
