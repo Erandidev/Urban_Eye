@@ -8,6 +8,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import ReCAPTCHA from 'react-google-recaptcha';
 import WardSelect from './components/WardSelect';
 import ReportIssue from './pages/ReportIssue';
 import IssueList from './pages/IssueList';
@@ -290,6 +291,9 @@ function LoginCard() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState(null);
+const captchaRef = useRef(null);
+const captchaEnabled = import.meta.env.VITE_RECAPTCHA_ENABLED === 'true';
 
   const submit = async (e) => {
     e.preventDefault();
@@ -298,12 +302,20 @@ function LoginCard() {
       setError(kind === 'citizen' ? 'Enter your email or NIC number and your password.' : 'Enter your email or employee ID and your password.');
       return;
     }
+    if (captchaEnabled && !captchaToken) {
+  setError('Please complete the CAPTCHA verification.');
+  return;
+}
     setBusy(true);
     try {
       const data = await request(kind === 'citizen' ? '/login' : '/officer/login', {
         method: 'POST',
-        body: { identifier: identifier.trim(), password },
-      });
+        body: {
+  identifier: identifier.trim(),
+  password,
+  captchaToken,
+},
+      }); 
       if (!data.user) throw new Error('Unexpected response from the server');
       signIn({ token: data.token, user: data.user });
     } catch (err) {
@@ -350,6 +362,14 @@ function LoginCard() {
         autoComplete="username"
       />
       <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      {captchaEnabled && (
+  <ReCAPTCHA
+    ref={captchaRef}
+    sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+    onChange={(token) => setCaptchaToken(token)}
+    onExpired={() => setCaptchaToken(null)}
+  />
+)}
       <div style={{ textAlign: 'right', marginTop: -8 }}>
         <Link className="link-btn" to="/forgot-password">Forgot password?</Link>
       </div>
@@ -371,6 +391,9 @@ function RegisterCard() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const captchaRef = useRef(null);
+  const captchaEnabled = import.meta.env.VITE_RECAPTCHA_ENABLED === 'true';
 
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -390,6 +413,10 @@ function RegisterCard() {
     ev.preventDefault();
     setError('');
     const e = validate();
+    if (captchaEnabled && !captchaToken) {
+  setError('Please complete the CAPTCHA verification.');
+  return;
+}
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -403,6 +430,7 @@ function RegisterCard() {
           email: f.email.trim() || undefined,
           ward_id: Number(f.ward_id),
           password: f.password,
+          captchaToken,
         },
       });
       setDone(f.email.trim() ? 'email' : 'plain');
@@ -449,6 +477,14 @@ function RegisterCard() {
         <PasswordField label="Password" value={f.password} onChange={set('password')} error={errors.password} placeholder="8 to 72 characters" autoComplete="new-password" />
         <PasswordField label="Confirm password" value={f.confirm} onChange={set('confirm')} error={errors.confirm} placeholder="Repeat password" autoComplete="new-password" />
       </div>
+            {captchaEnabled && (
+        <ReCAPTCHA
+          ref={captchaRef}
+          sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+          onChange={(token) => setCaptchaToken(token)}
+          onExpired={() => setCaptchaToken(null)}
+        />
+      )}
       <button className="btn" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
       <p className="foot">
         Already registered? <Link className="link-btn" to="/login">Log in</Link>
@@ -838,6 +874,7 @@ function AddOfficer({ onNavigate }) {
           full_name: f.full_name.trim(),
           email: f.email.trim(),
           password: f.password,
+      
           role: f.role,
           council_id: Number(f.council_id),
           ward_id: f.ward_id ? Number(f.ward_id) : undefined,

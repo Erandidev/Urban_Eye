@@ -28,7 +28,13 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const pool = require('../config/db');
+const { verifyRecaptcha } = require('../services/recaptchaService');
 const { validateNic, normalizeNic } = require('../utils/nicValidator');
+const {
+  loginLimiter,
+  registerLimiter,
+  forgotPasswordLimiter,
+} = require('../middleware/rateLimiter');
 
 if (!process.env.NIC_HASH_SECRET) {
   throw new Error('NIC_HASH_SECRET is not set in .env');
@@ -38,6 +44,24 @@ if (!process.env.JWT_SECRET) {
 }
 
 const router = express.Router();
+const requireRecaptcha = async (req, res, next) => {
+  try {
+    const isValid = await verifyRecaptcha(req.body?.captchaToken);
+
+    if (!isValid) {
+      return res.status(403).json({
+        message: 'CAPTCHA verification failed. Please try again.',
+      });
+    }
+
+    next();
+  } catch (error) {
+    return res.status(500).json({
+      message: 'CAPTCHA verification is temporarily unavailable.',
+    });
+  }
+};
+
 const SALT_ROUNDS = 12;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 
@@ -229,7 +253,7 @@ router.get('/wards', async (req, res) => {
 });
 
 // ---------- POST /register (citizens) ----------
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, requireRecaptcha, async (req, res) => {
   try {
     const { full_name, nic, email, mobile_number, address, password, ward_id } = req.body || {};
 
@@ -315,7 +339,8 @@ router.post('/register', async (req, res) => {
 
 // ---------- POST /login (citizens) ----------
 // Body: { identifier: "<email or NIC>", password: "..." }
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, requireRecaptcha, async (req, res) => {
+
   const INVALID = { message: 'Invalid credentials' };
   try {
     const { identifier, password } = req.body || {};
@@ -370,7 +395,7 @@ router.post('/login', async (req, res) => {
 
 // ---------- POST /officer/login ----------
 // Body: { identifier: "<email or employee ID>", password: "..." }
-router.post('/officer/login', async (req, res) => {
+router.post('/officer/login', loginLimiter, requireRecaptcha, async (req, res) => {
   const INVALID = { message: 'Invalid credentials' };
   try {
     const { identifier, password } = req.body || {};
@@ -697,7 +722,7 @@ router.post('/officers', authenticate, requireRole('admin'), async (req, res) =>
 
 // ---------- POST /forgot-password ----------
 // Always answers the same way, so nobody can use it to find out who has an account.
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', forgotPasswordLimiter, async (req, res) => {
   const GENERIC = { message: 'If an account exists for that email, we have sent a reset link.' };
   const { email } = req.body || {};
   if (!isStr(email) || !EMAIL_RE.test(email.trim())) {

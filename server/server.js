@@ -1,5 +1,5 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+
 const http = require('http'); 
 const path = require('path');
 const { initSocket } = require('./config/socket');                      
@@ -22,10 +22,7 @@ process.on('uncaughtException', (err) => {
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(cors({ origin: process.env.CLIENT_URL }));
-app.use(
-  ['/api/auth/login', '/api/auth/officer/login', '/api/auth/register', '/api/auth/forgot-password'],
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, message: { message: 'Too many attempts. Try again later.' } })
-);
+
 app.use(express.json());
 app.use(morgan('dev'));
 
@@ -41,8 +38,10 @@ app.use('/api', require('./routes/commentRoutes'));
 app.use('/api/resolutions', require('./routes/resolutionRoutes'));
 app.use('/api/audit-logs', require('./routes/auditRoutes'));
 app.use('/api/announcements', require('./routes/announcementRoutes'));
+app.use('/api/emergency-alerts', require('./routes/emergencyRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/officers', require('./routes/adminRoutes'));
+app.use('/api/public', require('./routes/publicLanding'));
 
 app.get('/api/health', async (req, res) => {
   try {
