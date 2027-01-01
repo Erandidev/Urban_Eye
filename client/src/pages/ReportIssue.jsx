@@ -141,7 +141,89 @@ export default function ReportIssue({ defaultWardId = '' }) {
           </div>
           {errors.category && <p role="alert" className="mt-1 text-sm text-red-700">{errors.category}</p>}
 
-          {/* Emergency toggle: Semini may restyle this and add the alert behaviour */}
+          {/* Emergency / Routine reporting toggle */}
+<div
+  className={`mt-6 rounded-xl border p-4 sm:p-5 transition-colors ${
+    form.is_emergency
+      ? 'border-red-200 bg-[#FFF5F5]'
+      : 'border-slate-200 bg-white'
+  }`}
+>
+  <div className="flex items-center justify-between gap-4">
+    <div>
+      <p className="text-sm font-medium text-slate-600">
+        Is this an emergency?
+      </p>
+
+      <h3
+        className="mt-1 text-lg font-bold"
+        style={{ color: form.is_emergency ? '#D92D20' : '#17324D' }}
+      >
+        {form.is_emergency ? 'Emergency Report' : 'Routine Report'}
+      </h3>
+
+      <p className="mt-1 text-sm text-slate-600">
+        {form.is_emergency
+          ? 'You are marking this report as an emergency.'
+          : 'Your report will follow the standard complaint process.'}
+      </p>
+    </div>
+
+    <label className="inline-flex shrink-0 cursor-pointer items-center">
+      <span className="sr-only">Mark as Emergency</span>
+
+      <input
+        type="checkbox"
+        checked={form.is_emergency}
+        onChange={(e) => setField('is_emergency', e.target.checked)}
+        className="peer sr-only"
+        aria-label="Mark as Emergency"
+      />
+
+      <span
+        className="relative h-7 w-12 rounded-full bg-slate-300 transition-colors
+        after:absolute after:left-1 after:top-1 after:h-5 after:w-5
+        after:rounded-full after:bg-white after:shadow after:transition-transform
+        peer-checked:bg-[#D92D20] peer-checked:after:translate-x-5
+        peer-focus-visible:outline peer-focus-visible:outline-2
+        peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#17324D]"
+      />
+    </label>
+  </div>
+
+  <div
+    className={`mt-4 rounded-lg p-3 text-sm ${
+      form.is_emergency
+        ? 'border border-red-200 bg-white text-red-800'
+        : 'bg-slate-50 text-slate-600'
+    }`}
+  >
+    {form.is_emergency ? (
+      <>
+        <p className="font-semibold text-[#D92D20]">
+          Emergency alert enabled
+        </p>
+        <p className="mt-1">
+          This report will alert the municipal council for urgent officer
+          review. Officers will verify the reported situation.
+        </p>
+        <p className="mt-2 font-medium">
+          If there is immediate danger, contact emergency services directly.
+        </p>
+      </>
+    ) : (
+      <>
+        <p className="font-semibold text-[#17324D]">
+          Standard complaint process
+        </p>
+        <p className="mt-1">
+          Your report will enter the normal complaint queue, where community
+          votes can help prioritize routine issues.
+        </p>
+      </>
+    )}
+  </div>
+</div>
           <label className="mt-5 flex items-start gap-3 rounded border border-red-300 bg-red-50 p-3">
             <input type="checkbox" checked={form.is_emergency}
               onChange={(e) => setField('is_emergency', e.target.checked)} className="mt-1 h-5 w-5" />
