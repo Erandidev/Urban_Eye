@@ -20,6 +20,7 @@ import OfficerManagement from './components/admin/OfficerManagement';
 import CouncilWardManagement from './components/admin/CouncilWardManagement';
 import AssignedWardQueue from './components/officer/AssignedWardQueue';
 import OfficerFieldDashboard from './components/officer/OfficerFieldDashboard';
+import NotificationTemplates from './components/officer/NotificationTemplates';
 import CitizenDashboardView from './components/citizen/CitizenDashboard';
 import MyReports from './components/citizen/MyReports';
 import axiosInstance from './services/axiosInstance';
@@ -54,8 +55,10 @@ const PAGES = {
   officers: { label: 'Officer Management', roles: ['admin'] },
   addOfficer: { label: 'Add Officer', roles: ['admin'] },
   councils: { label: 'Council & Wards', roles: ['admin'] },
+    notifications: { label: 'Notification Templates', roles: ['field_officer', 'supervisor'] },
   profile: { label: 'My Profile', roles: ['citizen', 'field_officer', 'supervisor', 'admin'] },
 };
+  
 
 // ---------------------------------------------------------------- api + session helpers
 async function request(path, { method = 'GET', body, token } = {}) {
@@ -707,6 +710,16 @@ function Dashboard({ keys }) {
             </button>
 
             {/* Additional Supervisor options */}
+            {/* 4. Notification Templates */}
+<button
+  className={`officer-side-btn ${page === 'notifications' ? 'on' : ''}`}
+  onClick={() => {
+    setPage('notifications');
+    setMobileNavOpen(false);
+  }}
+>
+  <span>Notification Templates</span>
+</button>
             {role === 'supervisor' && (
               <>
                 <button
@@ -925,40 +938,41 @@ function Dashboard({ keys }) {
         >
           {isCitizen && <VerifyBanner />}
           {page === 'allIssues' ? (
-            <IssueList onReport={() => setPage('report')} />
-          ) : page === 'mine' ? (
-            <MyReports onNavigate={setPage} onCountsChange={updateCounts} />
-          ) : page === 'home' ? (
-            isOfficer ? (
-              <OfficerFieldDashboard user={user} onNavigate={setPage} onCountsChange={updateCounts} />
-            ) : role === 'admin' ? (
-              <AdminDashboardView user={user} onNavigate={setPage} />
-            ) : isCitizen ? (
-              <CitizenDashboardView user={user} onNavigate={setPage} onCountsChange={updateCounts} />
-            ) : (
-              <Placeholder title="Dashboard" />
-            )
-          ) : page === 'announcements' ? (
-            <WardAnnouncements user={user} canManage={['admin', 'supervisor', 'field_officer'].includes(role)} />
-          ) : page === 'analytics' ? (
-            <AdminAnalyticsDashboard />
-          ) : page === 'report' ? (
-            <ReportGate go={setPage} defaultWardId={user.ward_id || ''} />
-          ) : page === 'profile' ? (
-            <Profile />
-          ) : page === 'officers' ? (
-            <OfficerManagement user={user} onNavigate={setPage} />
-          ) : page === 'addOfficer' ? (
-            <AddOfficer onNavigate={setPage} />
-          ) : page === 'councils' ? (
-            <CouncilWardManagement user={user} onNavigate={setPage} />
-          ) : page === 'assigned' || page === 'issues' ? (
-            <AssignedWardQueue user={user} onNavigate={setPage} />
-          ) : page === 'verify' ? (
-            <VerificationQueue user={user} onNavigate={setPage} />
-          ) : (
-            <Placeholder title={PAGES[page]?.label || 'Page'} />
-          )}
+  <IssueList onReport={() => setPage('report')} />
+) : page === 'mine' ? (
+  <MyReports onNavigate={setPage} onCountsChange={updateCounts} />
+) : page === 'home' ? (
+  isOfficer ? (
+    <OfficerFieldDashboard user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+  ) : role === 'admin' ? (
+    <AdminDashboardView user={user} onNavigate={setPage} />
+  ) : isCitizen ? (
+    <CitizenDashboardView user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+  ) : (
+    <Placeholder title="Dashboard" />
+  )
+) : page === 'announcements' ? (
+  <WardAnnouncements user={user} canManage={['admin', 'supervisor', 'field_officer'].includes(role)} />
+) : page === 'analytics' ? (
+  <AdminAnalyticsDashboard />
+) : page === 'report' ? (
+  <ReportGate go={setPage} defaultWardId={user.ward_id || ''} />
+) : page === 'profile' ? (
+  <Profile />
+) : page === 'officers' ? (
+  <OfficerManagement user={user} onNavigate={setPage} />
+) : page === 'addOfficer' ? (
+  <AddOfficer onNavigate={setPage} />
+) : page === 'councils' ? (
+  <CouncilWardManagement user={user} onNavigate={setPage} />
+) : page === 'assigned' || page === 'issues' ? (
+  <AssignedWardQueue user={user} onNavigate={setPage} />
+) : page === 'notifications' ? (
+  <NotificationTemplates />
+) : (
+  <Placeholder title={PAGES[page]?.label || 'Page'} />
+)}
+            
         </main>
       </div>
     </div>
