@@ -17,13 +17,21 @@ const initialForm = {
   photo: null,
 };
 
-// Clean SVG icons for categories
+const STEP_META = [
+  { short: 'Details', desc: 'Basic information' },
+  { short: 'Category', desc: 'Issue type & urgency' },
+  { short: 'Ward', desc: 'Location' },
+  { short: 'Photo', desc: 'Visual evidence' },
+  { short: 'Review', desc: 'Confirm & submit' },
+];
+
+/* ---------- Minimal, clean SVG icons ---------- */
 function CategoryIcon({ category, className = 'h-5 w-5' }) {
   const common = {
     className,
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: 1.8,
+    strokeWidth: 1.75,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     viewBox: '0 0 24 24',
@@ -36,7 +44,7 @@ function CategoryIcon({ category, className = 'h-5 w-5' }) {
         <svg {...common}>
           <path d="M12 3 2.5 20h19L12 3Z" />
           <path d="M12 9v5" />
-          <circle cx="12" cy="17" r="0.5" fill="currentColor" />
+          <circle cx="12" cy="17" r="0.6" fill="currentColor" />
         </svg>
       );
     case 'Water Drainage':
@@ -74,7 +82,7 @@ function CategoryIcon({ category, className = 'h-5 w-5' }) {
 
 function CheckIcon({ className = 'h-4 w-4' }) {
   return (
-    <svg className={className} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M5 13l4 4L19 7" />
     </svg>
   );
@@ -105,7 +113,7 @@ function AlertIcon({ className = 'h-5 w-5' }) {
   );
 }
 
-function SuccessIcon({ className = 'h-8 w-8' }) {
+function SuccessIcon({ className = 'h-7 w-7' }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M20 6 9 17l-5-5" />
@@ -162,21 +170,32 @@ export default function ReportIssue({ defaultWardId = '' }) {
     }
   };
 
-  // --- SUCCESS SCREEN ---
+  /* ---------- SUCCESS SCREEN ---------- */
   if (created) {
     const createdId = created.ISSUE_ID ?? created.issue_id;
     const isEmergency = created.is_emergency ?? Boolean(Number(created.IS_EMERGENCY));
 
     return (
-      <main className="mx-auto max-w-xl px-4 py-12">
-        <div className="rounded-2xl border border-green-200 bg-white p-8 text-center shadow-sm">
-          <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isEmergency ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
+      <main className="relative -m-6 flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden px-4 py-12">
+        {/* Background Image (original, full opacity) */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: "url('/report-bg.jpeg')" }}
+          aria-hidden="true"
+        />
+
+        <div className="relative w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-md">
+          <div
+            className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
+              isEmergency ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'
+            }`}
+          >
             {isEmergency ? <AlertIcon className="h-8 w-8" /> : <SuccessIcon />}
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {isEmergency ? 'Emergency Alert Sent' : 'Report Submitted'}
           </h1>
-          <p className="mb-8 text-gray-600">
+          <p className="mt-2 mb-8 text-sm leading-relaxed text-slate-500">
             {isEmergency
               ? 'Officers have been alerted immediately about this emergency.'
               : 'Thank you for helping improve your community. Your report is now open for verification and voting.'}
@@ -185,7 +204,7 @@ export default function ReportIssue({ defaultWardId = '' }) {
             {createdId && (
               <Link
                 to={`/issue/${createdId}`}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 font-medium text-white shadow-sm transition hover:bg-blue-700"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
               >
                 View your report <ArrowRightIcon />
               </Link>
@@ -197,7 +216,7 @@ export default function ReportIssue({ defaultWardId = '' }) {
                 setForm({ ...initialForm, ward_id: defaultWardId });
                 setStep(0);
               }}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-2.5 font-medium text-gray-700 transition hover:bg-gray-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
             >
               Report another
             </button>
@@ -216,275 +235,333 @@ export default function ReportIssue({ defaultWardId = '' }) {
   ];
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        {/* Header & Stepper */}
-        <div className="border-b border-gray-100 bg-gray-50/60 px-6 py-5 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Report an Issue</h1>
-              <p className="text-sm text-gray-500">
-                Step {step + 1} of {STEPS.length} · <span className="font-medium text-blue-600">{STEPS[step]}</span>
-              </p>
+    <main className="relative -m-6 min-h-[calc(100vh-4rem)] overflow-hidden px-4 py-8">
+      {/* Background Image (original, full opacity) */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/report-bg.jpeg')" }}
+        aria-hidden="true"
+      />
+
+      {/* Main Card Container */}
+      <div className="relative mx-auto max-w-3xl">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-md">
+          {/* Header & Stepper */}
+          <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-6 sm:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                  Report an Issue
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Step {step + 1} of {STEPS.length} ·{' '}
+                  <span className="font-medium text-indigo-600">{STEP_META[step]?.desc || STEPS[step]}</span>
+                </p>
+              </div>
+              <span className="inline-flex w-fit items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+                {Math.round(((step + 1) / STEPS.length) * 100)}% Complete
+              </span>
             </div>
-            <span className="inline-flex w-fit items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-              {Math.round(((step + 1) / STEPS.length) * 100)}% Complete
-            </span>
+
+            {/* Step Indicator */}
+            <div
+              className="grid grid-cols-5 gap-2"
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={STEPS.length}
+              aria-valuenow={step + 1}
+            >
+              {STEPS.map((s, idx) => {
+                const done = idx < step;
+                const active = idx === step;
+                return (
+                  <div key={s} className="space-y-2">
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        done ? 'bg-emerald-500' : active ? 'bg-indigo-600' : 'bg-slate-200'
+                      }`}
+                    />
+                    <p
+                      className={`hidden sm:block truncate text-[11px] font-medium ${
+                        done
+                          ? 'text-emerald-700'
+                          : active
+                          ? 'text-indigo-700'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {STEP_META[idx]?.short || s}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Visual Step Bar */}
-          <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
-            {STEPS.map((s, idx) => (
-              <div
-                key={s}
-                className={`h-2 flex-1 rounded-full transition-all duration-300 ${
-                  idx < step
-                    ? 'bg-green-500'
-                    : idx === step
-                    ? 'bg-blue-600'
-                    : 'bg-gray-200'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+          {/* Form Body */}
+          <div className="px-6 py-7 sm:px-8">
+            {/* STEP 0: Title & Description */}
+            {step === 0 && (
+              <div className="space-y-6">
+                <div>
+                  <label htmlFor="title" className="block text-sm font-medium text-slate-800 mb-1.5">
+                    Issue Title <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="title"
+                    value={form.title}
+                    maxLength={LIMITS.TITLE_MAX}
+                    aria-invalid={!!errors.title}
+                    onChange={(e) => setField('title', e.target.value)}
+                    className={`w-full rounded-xl border bg-white p-3 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:outline-none focus:ring-2 ${
+                      errors.title
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                        : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-100'
+                    }`}
+                    placeholder="e.g. Large pothole on Main Road"
+                  />
+                  <div className="mt-1.5 flex justify-between text-xs">
+                    <span role="alert" className="font-medium text-red-600">
+                      {errors.title}
+                    </span>
+                    <span className="text-slate-400">
+                      {form.title.length}/{LIMITS.TITLE_MAX}
+                    </span>
+                  </div>
+                </div>
 
-        {/* Form Body */}
-        <div className="px-6 py-6 sm:px-8">
-          {/* STEP 0: Title & Description */}
-          {step === 0 && (
-            <div className="space-y-5">
-              <div>
-                <label htmlFor="title" className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  Issue Title <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="title"
-                  value={form.title}
-                  maxLength={LIMITS.TITLE_MAX}
-                  aria-invalid={!!errors.title}
-                  onChange={(e) => setField('title', e.target.value)}
-                  className={`w-full rounded-xl border p-3 text-gray-900 placeholder-gray-400 shadow-sm transition focus:outline-none focus:ring-2 ${
-                    errors.title
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-200'
-                      : 'border-gray-300 focus:border-blue-500 focus:ring-blue-200'
-                  }`}
-                  placeholder="e.g. Large pothole on Main Road"
-                />
-                <div className="mt-1 flex justify-between text-xs">
-                  <span role="alert" className="text-red-600 font-medium">{errors.title}</span>
-                  <span className="text-gray-400">{form.title.length}/{LIMITS.TITLE_MAX}</span>
+                <div>
+                  <label htmlFor="description" className="block text-sm font-medium text-slate-800 mb-1.5">
+                    Description <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    id="description"
+                    rows={5}
+                    value={form.description}
+                    maxLength={LIMITS.DESC_MAX}
+                    aria-invalid={!!errors.description}
+                    onChange={(e) => setField('description', e.target.value)}
+                    className={`w-full rounded-xl border bg-white p-3 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:outline-none focus:ring-2 ${
+                      errors.description
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                        : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-100'
+                    }`}
+                    placeholder="Describe what the problem is, where exactly it is located, and how long it has been there..."
+                  />
+                  <div className="mt-1.5 flex justify-between text-xs">
+                    <span role="alert" className="font-medium text-red-600">
+                      {errors.description}
+                    </span>
+                    <span className="text-slate-400">
+                      {form.description.length}/{LIMITS.DESC_MAX}
+                    </span>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div>
-                <label htmlFor="description" className="block text-sm font-semibold text-gray-800 mb-1.5">
-                  Description <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  id="description"
-                  rows={5}
-                  value={form.description}
-                  maxLength={LIMITS.DESC_MAX}
-                  aria-invalid={!!errors.description}
-                  onChange={(e) => setField('description', e.target.value)}
-                  className={`w-full rounded-xl border p-3 text-gray-900 placeholder-gray-400 shadow-sm transition focus:outline-none focus:ring-2 ${
-                    errors.description
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-200'
-                      : 'border-gray-300 focus:border-blue-500 focus:ring-blue-200'
-                  }`}
-                  placeholder="Describe what the problem is, where exactly it is located, and how long it has been there..."
-                />
-                <div className="mt-1 flex justify-between text-xs">
-                  <span role="alert" className="text-red-600 font-medium">{errors.description}</span>
-                  <span className="text-gray-400">{form.description.length}/{LIMITS.DESC_MAX}</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 1: Category & Emergency */}
-          {step === 1 && (
-            <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-semibold text-gray-800 mb-2">
-                  Select Category <span className="text-red-500">*</span>
-                </label>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Category">
-                  {CATEGORIES.map((c) => {
-                    const selected = form.category === c.value;
-                    return (
-                      <button
-                        key={c.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setField('category', c.value)}
-                        className={`group relative flex items-start gap-3 rounded-xl border p-4 text-left transition-all ${
-                          selected
-                            ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-600/20'
-                            : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        <span className={`mt-0.5 rounded-lg p-2 ${selected ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600 group-hover:bg-gray-200'}`}>
-                          <CategoryIcon category={c.value} />
-                        </span>
-                        <div className="flex-1">
-                          <span className="block font-semibold text-gray-900">{c.value}</span>
-                          <span className="block text-xs text-gray-500 mt-0.5">{c.hint}</span>
-                        </div>
-                        {selected && (
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white">
-                            <CheckIcon className="h-3.5 w-3.5" />
+            {/* STEP 1: Category & Emergency */}
+            {step === 1 && (
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-slate-800 mb-2.5">
+                    Select Category <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Category">
+                    {CATEGORIES.map((c) => {
+                      const selected = form.category === c.value;
+                      return (
+                        <button
+                          key={c.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setField('category', c.value)}
+                          className={`group relative flex items-start gap-3 rounded-xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
+                            selected
+                              ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/15'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span
+                            className={`mt-0.5 rounded-lg p-2 transition-colors ${
+                              selected
+                                ? 'bg-indigo-100 text-indigo-700'
+                                : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'
+                            }`}
+                          >
+                            <CategoryIcon category={c.value} />
                           </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                          <div className="flex-1">
+                            <span className="block text-sm font-semibold text-slate-900">{c.value}</span>
+                            <span className="mt-0.5 block text-xs text-slate-500">{c.hint}</span>
+                          </div>
+                          {selected && (
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white">
+                              <CheckIcon className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.category && (
+                    <p role="alert" className="mt-2 text-sm font-medium text-red-600">
+                      {errors.category}
+                    </p>
+                  )}
                 </div>
-                {errors.category && (
-                  <p role="alert" className="mt-2 text-sm font-medium text-red-600">{errors.category}</p>
+
+                {/* Emergency Toggle */}
+                <label
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
+                    form.is_emergency
+                      ? 'border-red-400 bg-red-50 ring-2 ring-red-500/15'
+                      : 'border-red-200/80 bg-red-50/40 hover:bg-red-50/70'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={form.is_emergency}
+                    onChange={(e) => setField('is_emergency', e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500"
+                  />
+                  <div className="text-sm">
+                    <strong className="flex items-center gap-1.5 font-semibold text-red-900">
+                      <AlertIcon className="h-4 w-4 text-red-600" />
+                      This is a life-threatening emergency
+                    </strong>
+                    <p className="mt-1 text-xs leading-relaxed text-red-800/80">
+                      Use only for serious hazards (collapsed structures, exposed live wires, major water main bursts).{' '}
+                      <strong>False emergency reports lower your credibility score.</strong>
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
+
+            {/* STEP 2: Ward */}
+            {step === 2 && (
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Select the affected Ward</h2>
+                <p className="mt-1 mb-4 text-sm text-slate-500">
+                  Choose the ward where this issue is located.
+                </p>
+                <WardSelect
+                  value={form.ward_id}
+                  error={errors.ward_id}
+                  onChange={(id, name) => {
+                    setForm((p) => ({ ...p, ward_id: id, ward_name: name }));
+                    setErrors((p) => ({ ...p, ward_id: undefined }));
+                  }}
+                />
+              </div>
+            )}
+
+            {/* STEP 3: Photo */}
+            {step === 3 && (
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Add a Photo (Optional)</h2>
+                <p className="mt-1 mb-4 text-sm text-slate-500">
+                  A clear photo helps officers resolve your issue faster.
+                </p>
+                <PhotoUpload
+                  file={form.photo}
+                  error={errors.photo}
+                  onChange={(f) => setField('photo', f)}
+                />
+              </div>
+            )}
+
+            {/* STEP 4: Review */}
+            {step === 4 && (
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 mb-4">Review your report</h2>
+                <dl className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/50">
+                  {reviewRows.map(([label, value, goTo]) => (
+                    <div key={label} className="flex items-start justify-between gap-4 p-4">
+                      <div className="min-w-0 flex-1">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          {label}
+                        </dt>
+                        <dd className="mt-1 break-words text-sm font-medium text-slate-900">{value}</dd>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setStep(goTo)}
+                        className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  ))}
+                </dl>
+                {photoUrl && (
+                  <div className="mt-5">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Attached Photo
+                    </p>
+                    <img
+                      src={photoUrl}
+                      alt="Your photo"
+                      className="max-h-64 w-full rounded-xl border border-slate-200 object-cover shadow-sm"
+                    />
+                  </div>
                 )}
               </div>
+            )}
 
-              {/* Emergency Toggle */}
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all ${
-                  form.is_emergency
-                    ? 'border-red-500 bg-red-50 ring-2 ring-red-500/20'
-                    : 'border-red-200 bg-red-50/40 hover:bg-red-50/80'
-                }`}
+            {/* Server Error */}
+            {serverError && (
+              <div
+                role="alert"
+                className="mt-6 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
               >
-                <input
-                  type="checkbox"
-                  checked={form.is_emergency}
-                  onChange={(e) => setField('is_emergency', e.target.checked)}
-                  className="mt-1 h-5 w-5 rounded border-gray-300 text-red-600 focus:ring-red-500"
-                />
-                <div className="text-sm">
-                  <strong className="text-red-900 flex items-center gap-1.5">
-                    <AlertIcon className="h-4 w-4 text-red-600" />
-                    This is a life-threatening emergency
-                  </strong>
-                  <p className="mt-1 text-red-800/80 leading-relaxed">
-                    Use only for serious hazards (collapsed structures, exposed live wires, major water main bursts).
-                    <strong> False emergency reports lower your credibility score.</strong>
-                  </p>
-                </div>
-              </label>
-            </div>
-          )}
+                <AlertIcon className="h-5 w-5 shrink-0 text-red-600" />
+                <span>{serverError}</span>
+              </div>
+            )}
+          </div>
 
-          {/* STEP 2: Ward */}
-          {step === 2 && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-2">Select the affected Ward</h2>
-              <p className="text-sm text-gray-500 mb-4">Choose the ward where this issue is located.</p>
-              <WardSelect
-                value={form.ward_id}
-                error={errors.ward_id}
-                onChange={(id, name) => {
-                  setForm((p) => ({ ...p, ward_id: id, ward_name: name }));
-                  setErrors((p) => ({ ...p, ward_id: undefined }));
-                }}
-              />
-            </div>
-          )}
-
-          {/* STEP 3: Photo */}
-          {step === 3 && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-2">Add a Photo (Optional)</h2>
-              <p className="text-sm text-gray-500 mb-4">A clear photo helps officers resolve your issue faster.</p>
-              <PhotoUpload
-                file={form.photo}
-                error={errors.photo}
-                onChange={(f) => setField('photo', f)}
-              />
-            </div>
-          )}
-
-          {/* STEP 4: Review */}
-          {step === 4 && (
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 mb-4">Review your report</h2>
-              <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-gray-50/50">
-                {reviewRows.map(([label, value, goTo]) => (
-                  <div key={label} className="flex items-start justify-between gap-4 p-4">
-                    <div className="min-w-0 flex-1">
-                      <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</dt>
-                      <dd className="mt-1 break-words text-sm font-medium text-gray-900">{value}</dd>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setStep(goTo)}
-                      className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50"
-                    >
-                      Edit
-                    </button>
-                  </div>
-                ))}
-              </dl>
-              {photoUrl && (
-                <div className="mt-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-400 mb-2">Attached Photo</p>
-                  <img
-                    src={photoUrl}
-                    alt="Your photo"
-                    className="max-h-64 w-full rounded-xl border border-gray-200 object-cover shadow-sm"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Server Error */}
-          {serverError && (
-            <div role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              <AlertIcon className="h-5 w-5 shrink-0 text-red-600" />
-              <span>{serverError}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Navigation */}
-        <div className="flex items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-6 py-4 sm:px-8">
-          <button
-            type="button"
-            onClick={back}
-            disabled={step === 0 || submitting}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white px-5 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ArrowLeftIcon /> Back
-          </button>
-
-          {step < STEPS.length - 1 ? (
+          {/* Footer Navigation */}
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:px-8">
             <button
               type="button"
-              onClick={next}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-6 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              onClick={back}
+              disabled={step === 0 || submitting}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
             >
-              Continue <ArrowRightIcon />
+              <ArrowLeftIcon /> Back
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-green-600 px-6 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Submitting…
-                </>
-              ) : (
-                <>
-                  <CheckIcon /> Submit Report
-                </>
-              )}
-            </button>
-          )}
+
+            {step < STEPS.length - 1 ? (
+              <button
+                type="button"
+                onClick={next}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-6 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+              >
+                Continue <ArrowRightIcon />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={submitting}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    Submitting…
+                  </>
+                ) : (
+                  <>
+                    <CheckIcon /> Submit Report
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </main>

@@ -918,47 +918,73 @@ function Dashboard({ keys }) {
         <main
           className="content"
           style={{
-            maxWidth: isOfficer || isCitizen || role === 'admin' ? '1280px' : ['assigned', 'issues'].includes(page) ? '1200px' : undefined,
+            position: 'relative',
+            overflow: 'hidden',
+            maxWidth: '100%',
             width: '100%',
-            padding: isOfficer || isCitizen ? '28px 32px' : (role === 'admin' && page === 'home') ? '32px' : undefined,
+            padding: 0,
           }}
         >
-          {isCitizen && <VerifyBanner />}
-          {page === 'allIssues' ? (
-            <IssueList onReport={() => setPage('report')} />
-          ) : page === 'mine' ? (
-            <MyReports onNavigate={setPage} onCountsChange={updateCounts} />
-          ) : page === 'home' ? (
-            isOfficer ? (
-              <OfficerFieldDashboard user={user} onNavigate={setPage} onCountsChange={updateCounts} />
-            ) : role === 'admin' ? (
-              <AdminDashboardView user={user} onNavigate={setPage} />
-            ) : isCitizen ? (
-              <CitizenDashboardView user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+          {/* Background image layer*/}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: "url('/report-bg.jpeg')",
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              backgroundRepeat: 'no-repeat',
+              opacity: 0.35,
+              pointerEvents: 'none',
+              zIndex: 0,
+            }}
+          />
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              padding: isOfficer || isCitizen ? '28px 32px' : (role === 'admin' && page === 'home') ? '32px' : '28px 32px',
+              minHeight: '100%',
+            }}
+          >
+            {isCitizen && <VerifyBanner />}
+            {page === 'allIssues' ? (
+              <IssueList onReport={() => setPage('report')} />
+            ) : page === 'mine' ? (
+              <MyReports onNavigate={setPage} onCountsChange={updateCounts} />
+            ) : page === 'home' ? (
+              isOfficer ? (
+                <OfficerFieldDashboard user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+              ) : role === 'admin' ? (
+                <AdminDashboardView user={user} onNavigate={setPage} />
+              ) : isCitizen ? (
+                <CitizenDashboardView user={user} onNavigate={setPage} onCountsChange={updateCounts} />
+              ) : (
+                <Placeholder title="Dashboard" />
+              )
+            ) : page === 'announcements' ? (
+              <WardAnnouncements user={user} canManage={['admin', 'supervisor', 'field_officer'].includes(role)} />
+            ) : page === 'analytics' ? (
+              <AdminAnalyticsDashboard />
+            ) : page === 'report' ? (
+              <ReportGate go={setPage} defaultWardId={user.ward_id || ''} />
+            ) : page === 'profile' ? (
+              <Profile />
+            ) : page === 'officers' ? (
+              <OfficerManagement user={user} onNavigate={setPage} />
+            ) : page === 'addOfficer' ? (
+              <AddOfficer onNavigate={setPage} />
+            ) : page === 'councils' ? (
+              <CouncilWardManagement user={user} onNavigate={setPage} />
+            ) : page === 'assigned' || page === 'issues' ? (
+              <AssignedWardQueue user={user} onNavigate={setPage} />
+            ) : page === 'verify' ? (
+              <VerificationQueue user={user} onNavigate={setPage} />
             ) : (
-              <Placeholder title="Dashboard" />
-            )
-          ) : page === 'announcements' ? (
-            <WardAnnouncements user={user} canManage={['admin', 'supervisor', 'field_officer'].includes(role)} />
-          ) : page === 'analytics' ? (
-            <AdminAnalyticsDashboard />
-          ) : page === 'report' ? (
-            <ReportGate go={setPage} defaultWardId={user.ward_id || ''} />
-          ) : page === 'profile' ? (
-            <Profile />
-          ) : page === 'officers' ? (
-            <OfficerManagement user={user} onNavigate={setPage} />
-          ) : page === 'addOfficer' ? (
-            <AddOfficer onNavigate={setPage} />
-          ) : page === 'councils' ? (
-            <CouncilWardManagement user={user} onNavigate={setPage} />
-          ) : page === 'assigned' || page === 'issues' ? (
-            <AssignedWardQueue user={user} onNavigate={setPage} />
-          ) : page === 'verify' ? (
-            <VerificationQueue user={user} onNavigate={setPage} />
-          ) : (
-            <Placeholder title={PAGES[page]?.label || 'Page'} />
-          )}
+              <Placeholder title={PAGES[page]?.label || 'Page'} />
+            )}
+          </div>
         </main>
       </div>
     </div>
