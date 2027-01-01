@@ -58,17 +58,20 @@ export default function ReportIssue({ defaultWardId = '' }) {
     };
 
   if (created) {
+    const createdId = created.ISSUE_ID ?? created.issue_id;
     return (
       <main className="mx-auto max-w-xl p-4 text-center">
         <h1 className="text-2xl font-bold text-green-700 mb-2">Report submitted</h1>
         <p className="mb-6 text-gray-700">
-          {created.is_emergency
+          {created.is_emergency ?? Boolean(Number(created.IS_EMERGENCY))
             ? 'Officers have been alerted about this emergency.'
             : 'Thank you. Your report is now open for the community to vote on.'}
         </p>
-        <Link to={`/issue/${created.issue_id}`} className="inline-block min-h-11 rounded bg-blue-600 px-5 py-2 text-white">
-          View your report
-        </Link>
+        {createdId ? (
+          <Link to={`/issue/${createdId}`} className="inline-block min-h-11 rounded bg-blue-600 px-5 py-2 text-white">
+            View your report
+          </Link>
+        ) : null}
         <button type="button" onClick={() => { setCreated(null); setForm({ ...initialForm, ward_id: defaultWardId }); setStep(0); }}
   className="ml-3 min-h-11 rounded border px-5 py-2">
   Report another
