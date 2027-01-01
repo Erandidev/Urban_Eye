@@ -20,6 +20,7 @@ import OfficerManagement from './components/admin/OfficerManagement';
 import CouncilWardManagement from './components/admin/CouncilWardManagement';
 import AssignedWardQueue from './components/officer/AssignedWardQueue';
 import OfficerFieldDashboard from './components/officer/OfficerFieldDashboard';
+import NotificationTemplates from './components/officer/NotificationTemplates';
 import CitizenDashboardView from './components/citizen/CitizenDashboard';
 import MyReports from './components/citizen/MyReports';
 import axiosInstance from './services/axiosInstance';
@@ -54,8 +55,10 @@ const PAGES = {
   officers: { label: 'Officer Management', roles: ['admin'] },
   addOfficer: { label: 'Add Officer', roles: ['admin'] },
   councils: { label: 'Council & Wards', roles: ['admin'] },
+    notifications: { label: 'Notification Templates', roles: ['field_officer', 'supervisor'] },
   profile: { label: 'My Profile', roles: ['citizen', 'field_officer', 'supervisor', 'admin'] },
 };
+  
 
 // ---------------------------------------------------------------- api + session helpers
 async function request(path, { method = 'GET', body, token } = {}) {
@@ -707,6 +710,16 @@ function Dashboard({ keys }) {
             </button>
 
             {/* Additional Supervisor options */}
+            {/* 4. Notification Templates */}
+<button
+  className={`officer-side-btn ${page === 'notifications' ? 'on' : ''}`}
+  onClick={() => {
+    setPage('notifications');
+    setMobileNavOpen(false);
+  }}
+>
+  <span>Notification Templates</span>
+</button>
             {role === 'supervisor' && (
               <>
                 <button
@@ -925,6 +938,7 @@ function Dashboard({ keys }) {
             padding: 0,
           }}
         >
+          
           {/* Background image layer*/}
           <div
             aria-hidden="true"
@@ -981,6 +995,8 @@ function Dashboard({ keys }) {
               <AssignedWardQueue user={user} onNavigate={setPage} />
             ) : page === 'verify' ? (
               <VerificationQueue user={user} onNavigate={setPage} />
+            ) : page === 'notifications' ? (
+              <NotificationTemplates />  
             ) : (
               <Placeholder title={PAGES[page]?.label || 'Page'} />
             )}
