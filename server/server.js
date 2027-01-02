@@ -7,7 +7,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 require('dotenv').config();
-const db = require('./config/db');
 const { startAutoCloseJob } = require('./cron/autoCloseTickets');
 const app = express();
 
@@ -42,16 +41,8 @@ app.use('/api/emergency-alerts', require('./routes/emergencyRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/officers', require('./routes/adminRoutes'));
 app.use('/api/public', require('./routes/publicLanding'));
-
-app.get('/api/health', async (req, res) => {
-  try {
-    await db.query('SELECT 1');
-    res.json({ status: 'ok', db: 'connected' });
-  } catch (err) {
-    console.error('Health check error:', err);
-    res.status(500).json({ status: 'error' });
-  }
-});
+// Health monitoring routes
+app.use('/api/health', require('./routes/healthRoutes'));
 
 // 404 & Error handlers (must come AFTER all routes)
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
