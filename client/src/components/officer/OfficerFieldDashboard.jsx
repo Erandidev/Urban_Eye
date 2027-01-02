@@ -1100,7 +1100,7 @@ const styles = {
   // Operational Two-Column Grid
   operationsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) 330px',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 500px), 1fr))',
     gap: '24px',
     width: '100%',
     alignItems: 'start',
